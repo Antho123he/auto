@@ -1,0 +1,39 @@
+--- ClassLibrary6/scratch/feedback_before/Menu.cs.before	2026-10-11 22:47:32.037304100 -0400
++++ ClassLibrary6/Menu.cs	2026-10-11 22:48:21.892150400 -0400
+@@ -14,7 +14,12 @@
+ 		if (harmony != null) return;
+ 		harmony = new Harmony("com.Tracker.fys.contact-strokes");
+ 		harmony.Patch(AccessTools.Method(typeof(GTPlayer), "LateUpdate"),
+-			prefix: new HarmonyMethod(typeof(Menu), nameof(BeforeLocomotion)));
++			prefix: new HarmonyMethod(typeof(Menu), nameof(BeforeLocomotion)),
++			postfix: new HarmonyMethod(typeof(Menu), nameof(AfterLocomotion)));
++		// LateUpdate moves the rig before FirstIteration reads a child controller.
++		// Reapply world-space hand inputs at consumption, not only at frame entry.
++		harmony.Patch(AccessTools.Method(typeof(GTPlayer.HandState), "FirstIteration"),
++			prefix: new HarmonyMethod(typeof(Menu), nameof(BeforeHandIteration)));
+ 	}
+ 
+ 	public static void RemoveHarmonyPatches()
+@@ -23,11 +28,22 @@
+ 		harmony = null;
+ 	}
+ 
++	private static void BeforeHandIteration(GTPlayer.HandState __instance)
++	{
++		HarmonyPatches.ApplySolverHandCommand(__instance.controllerTransform);
++	}
++
++	private static void AfterLocomotion(GTPlayer __instance)
++	{
++		if (__instance == GTPlayer.Instance) HarmonyPatches.ObserveContactResult();
++	}
++
+ 	private static void BeforeLocomotion(GTPlayer __instance)
+ 	{
+ 		if (__instance != GTPlayer.Instance) return;
+ 		try
+ 		{
++			HarmonyPatches.BeginHandCommandFrame();
+ 			HarmonyPatches.AutoBranch();
+ 		}
+ 		catch (Exception error)

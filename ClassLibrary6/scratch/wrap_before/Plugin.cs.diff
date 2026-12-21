@@ -1,0 +1,19 @@
+--- ClassLibrary6/scratch/wrap_before/Plugin.cs.before	2026-10-11 23:20:10.200222300 -0400
++++ ClassLibrary6/Plugin.cs	2026-10-11 23:30:14.720689900 -0400
+@@ -3862,7 +3862,7 @@
+ 		// writing the controller. This covers catching, resets and mode handoffs too.
+ 		var nativeHand = isRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+ 		if (ControllerInputPoller.instance != null && ControllerInputPoller.instance.rightControllerSecondaryButton
+-			&& nativeHand.isColliding && nativeHand.lastHitInfo.collider != null)
++			&& (nativeHand.isColliding || nativeHand.wasColliding) && nativeHand.lastHitInfo.collider != null)
+ 		{
+ 			Vector3 resolved = nativeHand.GetLastPosition();
+ 			Vector3 normal = nativeHand.lastHitInfo.normal.normalized;
+@@ -3956,6 +3956,7 @@
+ 			EnsureBranchesLoaded();
+ 			RefreshBranchIntent(position, forward, scale);
+ 			if (!enableBranches) ClearBranchCommitment();
++			if (enableBranches && ContinueBranchWrap(transform, forward, scale)) return;
+ 			Vector3 branchContact = Vector3.zero;
+ 			Vector3 branchNormal = Vector3.up;
+ 			bool useRightHand = true;

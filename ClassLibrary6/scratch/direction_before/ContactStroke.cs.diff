@@ -1,0 +1,93 @@
+--- ClassLibrary6/scratch/direction_before/ContactStroke.cs.before	2026-10-11 22:25:02.287651700 -0400
++++ ClassLibrary6/ContactStroke.cs	2026-10-11 22:31:58.293291000 -0400
+@@ -131,14 +131,13 @@
+ 			return surfacePoint + n * (PalmStandoff(radius) - compression);
+ 		}
+ 
+-		// Verify the surface separately, then use only enough normal compression to keep
+-		// the native cast touching it. A full-radius/extra-pressure correction ejects the rig.
++		// Mesh projection verifies the surface; it must not add ANY normal push.
++		// The native solver treats resolvedPalm - target as body movement on sticky contact.
+ 		public static Vector3 WallPushTarget(Vector3 resolvedPalm, Vector3 surfacePoint, Vector3 normal,
+ 			float radius, float scale)
+ 		{
+ 			Vector3 n = normal.normalized;
+-			float offset = Mathf.Clamp(Vector3.Dot(resolvedPalm - surfacePoint, n), 0f, radius);
+-			return surfacePoint + n * (offset - Mathf.Min(radius, 0.001f * scale));
++			return resolvedPalm + Vector3.ProjectOnPlane(surfacePoint - resolvedPalm, n);
+ 		}
+ 
+ 		public static Vector3 WallReleaseTarget(Vector3 resolvedPalm, Vector3 normal, float clearance)
+@@ -148,9 +147,12 @@
+ 		{
+ 			Vector3 up = Vector3.ProjectOnPlane(Vector3.up, normal).normalized;
+ 			Vector3 lateral = Vector3.ProjectOnPlane(Vector3.ProjectOnPlane(gaze, normal), up).normalized;
+-			float vertical = Mathf.Max(0.55f, Mathf.Abs(gaze.normalized.y));
+-			float sign = gaze.y < -0.15f ? -1f : 1f;
+-			return (up * (sign * vertical) + lateral * ((1f - vertical) * 0.22f)).normalized;
++			Vector3 look = gaze.normalized;
++			float vertical = Mathf.Clamp01(Mathf.Abs(look.y));
++			float lateralWeight = Vector3.ProjectOnPlane(look, normal).magnitude;
++			float sign = look.y < -0.15f ? -1f : 1f;
++			// Looking into the wall means climb, but looking sideways must steer sideways.
++			return (up * (sign * Mathf.Max(0.35f, vertical)) + lateral * (lateralWeight * (1f - vertical))).normalized;
+ 		}
+ 
+ 		public static bool IsOpposingWallPair(Vector3 leftNormal, Vector3 rightNormal)
+@@ -187,11 +189,55 @@
+ 			float distance = delta.magnitude;
+ 			if (distance < 0.45f * scale || distance > 9.5f * scale
+ 				|| delta.y > 5.5f * scale || delta.y < -8.5f * scale
+-				|| (exclude != Vector3.zero && (candidate - exclude).sqrMagnitude < 1.32f * 1.32f * scale * scale)) return false;
++				|| (exclude != Vector3.zero && (candidate - exclude).sqrMagnitude < 0.45f * 0.45f * scale * scale)) return false;
+ 			if (Mathf.Abs(gaze.y) > 0.25f && delta.y * Mathf.Sign(gaze.y) < 0.15f * scale) return false;
++			return MatchesBranchIntent(delta, gaze);
++		}
++
++		public static bool MatchesBranchIntent(Vector3 delta, Vector3 gaze)
++		{
++			if (delta.sqrMagnitude < 0.0001f || gaze.sqrMagnitude < 0.0001f) return false;
++			Vector3 horizontal = Vector3.ProjectOnPlane(delta, Vector3.up);
++			Vector3 heading = Vector3.ProjectOnPlane(gaze, Vector3.up);
++			// Pitch alone must not authorize a branch behind the player's requested heading.
++			if (heading.sqrMagnitude > 0.04f && horizontal.sqrMagnitude > 0.04f
++				&& Vector3.Dot(horizontal.normalized, heading.normalized) < 0f) return false;
+ 			return Vector3.Dot(delta.normalized, gaze.normalized) >= 0.05f;
+ 		}
+ 
++		public static bool ShouldRetargetBranch(Vector3 origin, Vector3 target, Vector3 gaze)
++		{
++			if (target == Vector3.zero) return false;
++			Vector3 delta = target - origin;
++			return !MatchesBranchIntent(delta, gaze)
++				|| (Mathf.Abs(gaze.normalized.y) > 0.25f && delta.y * Mathf.Sign(gaze.y) < -0.15f);
++		}
++
++		public static bool IsSafeContactTarget(Vector3 resolvedPalm, Vector3 target, Vector3 normal,
++			Vector3 intent, bool wall)
++		{
++			Vector3 bodyStep = resolvedPalm - target;
++			if (intent.sqrMagnitude < 0.0001f && bodyStep.sqrMagnitude > 0.0000000001f) return false;
++			if (Vector3.Dot(bodyStep, intent.normalized) < -0.00001f) return false;
++			Vector3 heading = Vector3.ProjectOnPlane(intent, Vector3.up).normalized;
++			if (Vector3.Dot(Vector3.ProjectOnPlane(bodyStep, Vector3.up), heading) < -0.00001f) return false;
++			Vector3 horizontalNormal = Vector3.ProjectOnPlane(normal, Vector3.up).normalized;
++			// Holding/scaling never commands a horizontal kick away from the support.
++			if ((wall || intent.sqrMagnitude < 0.0001f) && Vector3.Dot(bodyStep, horizontalNormal) > 0.00001f) return false;
++			return true;
++		}
++
++		public static Vector3 BranchPushTarget(Vector3 resolvedPalm, Vector3 surfacePoint, Vector3 normal,
++			Vector3 launch, float deltaTime)
++		{
++			Vector3 n = normal.normalized;
++			return resolvedPalm + Vector3.ProjectOnPlane(surfacePoint - resolvedPalm, n)
++				- n * Mathf.Max(0f, Vector3.Dot(launch, n)) * Mathf.Clamp(deltaTime, 0f, 0.04f);
++		}
++
++		public static Vector3 CatchApproach(Vector3 from, Vector3 surfacePoint, float reach)
++			=> surfacePoint + (from - surfacePoint).normalized * Mathf.Max(0f, reach) * 0.65f;
++
+ 		public static Vector3 CommittedTarget(Vector3 locked, Vector3 proposed)
+ 			=> locked != Vector3.zero ? locked : proposed;
+ 

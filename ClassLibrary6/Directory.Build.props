@@ -1,0 +1,24 @@
+<Project>
+
+  <!--
+    ClassLibrary6.csproj points every game assembly reference at a Meta Horizon
+    install five directories above this checkout. When the project is copied
+    somewhere else (a zip download, a different folder depth) those hint paths
+    resolve to nothing, so the compiler cannot find mscorlib, UnityEngine or
+    Assembly-CSharp and reports ~1200 "Predefined type is not defined" errors.
+
+    This only ADDS search paths, and only while the .csproj's own hint path is
+    missing, so a machine with Gorilla Tag at the Meta Horizon location behaves
+    exactly as before.
+  -->
+  <PropertyGroup>
+    <_GtMetaAssembly>$(MSBuildThisFileDirectory)..\..\..\..\..\Program Files\Meta Horizon\Software\Software\another-axiom-gorilla-tag\Gorilla Tag_Data\Managed\Assembly-CSharp.dll</_GtMetaAssembly>
+    <_GtSteamDir>C:\Program Files (x86)\Steam\steamapps\common\Gorilla Tag</_GtSteamDir>
+  </PropertyGroup>
+
+  <ItemGroup Condition="!Exists('$(_GtMetaAssembly)') And Exists('$(_GtSteamDir)\Gorilla Tag_Data\Managed\Assembly-CSharp.dll')">
+    <ReferencePath Include="$(_GtSteamDir)\Gorilla Tag_Data\Managed\*.dll" />
+    <ReferencePath Include="$(_GtSteamDir)\BepInEx\core\*.dll" Exclude="$(_GtSteamDir)\BepInEx\core\0Harmony*.dll" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,63 @@
+--- ClassLibrary6/scratch/wrap_before/check_contact_strokes.ps1.before	2026-10-11 23:20:10.376439300 -0400
++++ ClassLibrary6/check_contact_strokes.ps1	2026-10-11 23:30:39.410628800 -0400
+@@ -86,7 +86,11 @@
+ Assert ((Calls $type 'ExecuteBranchStroke') -match 'PredictPosition' -and (Calls $type 'ExecuteBranchStroke') -match 'ShouldReleaseBranch' -and (Calls $type 'ExecuteBranchStroke') -match 'TryCatchCommittedBranch') 'branch release uses observed displacement and delays second contact until release'
+ Assert ((Calls $menu 'BeforeHandIteration') -match 'ApplySolverHandCommand' -and (Calls $menu 'AfterLocomotion') -match 'ObserveContactResult') 'solver consumption replays world targets and records actual rig travel'
+ Assert ((Calls $type 'BuildGroundStrokePose') -match 'GroundPushTarget' -and (Calls $type 'BuildGroundStrokePose') -match 'SafeRelease') 'ground pushes start from native palm and release before resetting'
+-Assert ((Calls $type 'ApplySolverHandCommand') -match 'ClampReach' -and (Calls $type 'ApplySolverHandCommand') -match 'IsSafeContactTarget') 'consumption-time targets recheck native reach and safety'
++Assert ((Calls $type 'ApplySolverHandCommand') -match 'ClampReach' -and (Calls $type 'ApplySolverHandCommand') -match 'ReachLimitedStroke' -and (Calls $type 'ApplySolverHandCommand') -match 'IsSafeContactTarget') 'consumption-time targets preserve stroke direction at native reach and recheck safety'
++$solverMethod = $type.Methods | Where-Object Name -eq 'ApplySolverHandCommand'
++$solverOperands = ($solverMethod.Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++Assert ($solverOperands -match '::wasColliding') 'last-frame contact remains guarded during the native solver transition'
++Assert ((Calls $type 'IsPalmPathClear') -match 'CheckSphere' -and (Calls $type 'IsPalmPathClear') -match 'SphereCast') 'wrap route rejects overlapping start poses and swept obstructions'
+ Assert ((Calls $type 'UpdateBranchPathVisualizer') -match 'GetCommittedBranchTarget') 'displayed route shares execution target lock'
+ Assert ((Calls $type 'AutoBranch') -match 'UpdateCommittedCatch') 'airborne movement uses committed catch controller'
+ $gazeTargetCalls = Calls $type 'GetGazeTargetedBranch'
+@@ -102,10 +106,14 @@
+ Assert ((Calls $type 'SetHandPlacement') -match 'IsSafeContactTarget') 'final controller placement enforces safety after reach and smoothing'
+ Assert ((Calls $type 'AutoBranch') -match 'RefreshBranchIntent' -and (Calls $type 'RefreshBranchIntent') -match 'ShouldRetargetBranch') 'active input can cancel an obsolete branch push before placement'
+ Assert ((Calls $type 'BeginBranchStroke') -match 'TryCatchCommittedBranch' -and (Calls $type 'BeginBranchStroke') -match 'ReleaseWallHand' -and (Calls $type 'BeginBranchStroke') -match 'HasCommittedBranchContact') 'already reachable handoffs retain support until native destination contact'
+-Assert ((Calls $type 'TryCatchCommittedBranch') -match 'ReleaseWallHand' -and (Calls $type 'TryCatchCommittedBranch') -match 'WallPushTarget') 'catch releases old tree contact and adds no normal compression on arrival'
++Assert ((Calls $type 'TryCatchCommittedBranch') -match 'ReleaseWallHand' -and (Calls $type 'TryCatchCommittedBranch') -match 'GetLastPosition') 'catch releases old tree contact and holds native palm without lateral or normal correction'
++Assert ((Calls $type 'AutoBranch') -match 'ContinueBranchWrap' -and (Calls $type 'BeginBranchStroke') -match 'TryBeginBranchWrap') 'active controller owns underside-to-top reach before ordinary transfer planning'
++Assert ((Calls $type 'ContinueBranchWrap') -match 'IsTopBranchContact' -and (Calls $type 'ContinueBranchWrap') -match 'StartBranchTopPull' -and (Calls $type 'ContinueBranchWrap') -match 'IsPalmPathClear') 'top pull requires real top collision and collision-checked waypoints'
++Assert ((Calls $type 'BuildWallStrokePose') -match 'ReachLimitedStroke' -and (Calls $type 'ExecuteBranchStroke') -match 'ReachLimitedStroke') 'wall and branch counter-motion shortens without radial dragging at reach edge'
++Assert ((Calls $type 'TryPlanBranchCatch') -match 'IsGazeAligned' -and (Calls $type 'RefreshBranchIntent') -match 'TryPlanBranchCatch') 'contacted branch launch updates toward gaze and rejects sideways plans'
+ $contactSource = Get-Content (Join-Path $PSScriptRoot 'ContactLocomotion.cs') -Raw
+ Assert ($contactSource -notmatch '\bhand\.(hitInfo|hitPoint)\b') 'contact feedback reads lastHitInfo written by the installed native solver'
+-Assert ($contactSource -match 'if \(confirmed\) branchPushElapsed \+= dt' -and $contactSource -match 'if \(colliding\) \{ wallPushElapsed \+= dt') 'stroke clocks advance only on confirmed contact'
++Assert ($contactSource -match 'if \(confirmed\) branchPushElapsed \+= dt' -and $contactSource -match '(?s)if \(colliding\)\s*\{\s*if \(!wallHadContact\).*?wallPushElapsed \+= dt') 'stroke clocks advance only on confirmed contact'
+ $placement = $type.Methods | Where-Object Name -eq 'SetHandPlacement'
+ $fields = ($placement.Body.Instructions | Where-Object { $_.OpCode.Name -eq 'ldfld' } | ForEach-Object { $_.Operand.ToString() }) -join "`n"
+ Assert ($fields -notmatch '::handFollower') 'visible hands stay collision-resolved'
+@@ -306,6 +314,30 @@
+ Assert ([StupidTemplate.Patches.ContactStroke]::ShouldReleaseBranch($true,0.08,0.16,2,0,0.08,1)) 'reachable destination can finish push early'
+ Assert ([StupidTemplate.Patches.ContactStroke]::ShouldReleaseBranch($false,0,0.16,0,0.13,0.2,1)) 'lost native contact cannot continue an air push'
+ Assert ([StupidTemplate.Patches.ContactStroke]::ShouldReleaseBranch($false,0.5,0.16,0,0,0.56,1)) 'stalled branch attempts end with bounded recovery'
++# Tight gaze, reach-edge direction and underside acquisition fixtures.
++$forward = [UnityEngine.Vector3]::new(0,0,1)
++Assert (![StupidTemplate.Patches.ContactStroke]::IsGazeAligned([UnityEngine.Vector3]::new(1,1,0.2),$gazeUp)) 'positive forward dot cannot disguise a mostly sideways branch launch'
++Assert (![StupidTemplate.Patches.ContactStroke]::IsSafeContactTarget($origin,[UnityEngine.Vector3]::new(-0.1,-0.1,-0.02),$up,$gazeUp,$false)) 'final placement refuses sideways branch counter-motion'
++Assert ([StupidTemplate.Patches.ContactStroke]::IsGazeAligned([UnityEngine.Vector3]::new(0,3,2),$gazeUp)) 'directed upward/forward launch remains allowed'
++Assert ([StupidTemplate.Patches.ContactStroke]::ShouldRetargetBranch($origin,[UnityEngine.Vector3]::new(2,1,2),$forward)) '45 degree catch drift retargets instead of retaining the old branch'
++Assert ([StupidTemplate.Patches.ContactStroke]::ShouldWrapBranch([UnityEngine.Vector3]::new(0,-1,0),$gazeUp)) 'up gaze from underside starts a top reach'
++Assert (![StupidTemplate.Patches.ContactStroke]::ShouldWrapBranch($up,$gazeUp)) 'already top contact never starts an underside reset'
++Assert (![StupidTemplate.Patches.ContactStroke]::ShouldWrapBranch([UnityEngine.Vector3]::new(0,-1,0),$gazeDown)) 'down gaze does not climb around overhead wood'
++Assert ([StupidTemplate.Patches.ContactStroke]::IsTopBranchContact([UnityEngine.Vector3]::new(0,1,0),$up,[UnityEngine.Vector3]::new(0,1,0),1)) 'real nearby upward facing contact confirms a top handoff'
++Assert (![StupidTemplate.Patches.ContactStroke]::IsTopBranchContact([UnityEngine.Vector3]::new(0,1,0),[UnityEngine.Vector3]::new(0,-1,0),[UnityEngine.Vector3]::new(0,1,0),1)) 'underside collider match alone cannot confirm top contact'
++foreach ($scale in @(0.5,1,2)) {
++    $head = [UnityEngine.Vector3]::new(0,0,0)
++    foreach ($palm in @([UnityEngine.Vector3]::new(0,-0.9,0.2),[UnityEngine.Vector3]::new(0,-0.2,0.9))) {
++        $palm = $palm*$scale
++        $wanted = $palm-[UnityEngine.Vector3]::new(0,0.15,0.15)*$scale
++        $limited = [StupidTemplate.Patches.ContactStroke]::ReachLimitedStroke($palm,$wanted,$head,0.95*$scale)
++        Assert (($limited-$head).magnitude -le 0.95001*$scale) 'shortened contact stroke respects native reach'
++        $step = $palm-$limited
++        $original = $palm-$wanted
++        Assert ([UnityEngine.Vector3]::Cross($step,$original).magnitude -lt 0.00001) 'reach edge shortens stroke on its original line without sideways correction'
++        Assert ([UnityEngine.Vector3]::Dot($step,$original) -ge 0) 'reach edge cannot reverse contact command'
++    }
++}
+ $asm.Dispose()
+ Write-Host "Contact stroke regression OK: $script:checks assertions (72/90/120 Hz, +/-50 degree slopes, up/down target selection, full branch counter-motion, scaling release/pressure, bounded wall handoffs, compiled solver wiring)."
+ Write-Host 'These are trajectory/assembly checks, NOT a Unity physics or headset playtest.'

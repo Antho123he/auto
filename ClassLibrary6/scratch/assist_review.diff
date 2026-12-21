@@ -1,0 +1,522 @@
+--- before/ContactLocomotion.cs
++++ ContactLocomotion.cs
+@@ -17,6 +17,9 @@
+ 	private static float branchLostContactTime;
+ 	private static bool branchReleasing;
+ 	private static bool directBranchHit;
++	// Deliberately survives B/branch toggles and stroke resets: those are not
++	// new collisions and must never rearm a planted launch.
++	private static ContactStroke.BranchAssistLatch branchAssistLatch;
+ 	private static float nextDirectBranchRetry;
+ 	private static Vector3 failedDirectGaze;
+ 	private static float branchReleaseTime;
+@@ -135,6 +138,10 @@
+ 	private static Vector3 wallManeuverTravel, wallManeuverHeadStart;
+ 	private static readonly MethodInfo? NativeScaleAdjustment = typeof(GTPlayer).GetMethod("ApplyNativeScaleAdjustment", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+ 	private static readonly MethodInfo? NativeExtraVelocity = typeof(GTPlayer).GetMethod("ExtraVelMultiplier", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
++	private static readonly System.Type? NativeControllerTracking = typeof(GTPlayer).Assembly.GetType("ConnectedControllerHandler");
++	private static readonly PropertyInfo? NativeControllerInstance = NativeControllerTracking?.GetProperty("Instance", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
++	private static readonly PropertyInfo? NativeRightTracked = NativeControllerTracking?.GetProperty("RightValid", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
++	private static readonly PropertyInfo? NativeLeftTracked = NativeControllerTracking?.GetProperty("LeftValid", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+ 	private static readonly MethodInfo? NativeStuckHandsCheck = typeof(GTPlayer).GetMethod("stuckHandsCheckFixedUpdate", BindingFlags.Instance | BindingFlags.NonPublic);
+ 
+ 	public static void BeginHandCommandFrame()
+@@ -260,6 +267,9 @@
+ 		// Rig translation excludes headset bob/pitch; the prefix begins after some
+ 		// physics motion, so use native outgoing velocity separately for flight.
+ 		observedContactVelocity = (GTPlayer.Instance.transform.position - commandFrameRig) / dt;
++		// Apply once AFTER native velocity averaging/jump logic, using this solver's
++		// actual contact result, not a ray, wasColliding, or an earlier-frame token.
++		TryApplyBranchContactAssist();
+ 		observedDepartureVelocity = GTPlayer.Instance.GetComponent<Rigidbody>().linearVelocity;
+ 		departureSampleValid = true;
+ 		lastSolvedRig = GTPlayer.Instance.transform.position;
+@@ -278,6 +288,81 @@
+ 		}
+ 		SampleMovementOverlay(active);
+ 		CaptureLocomotionDiagnostics(active);
++	}
++
++	private static bool TryApplyBranchContactAssist()
++	{
++		var player = GTPlayer.Instance;
++		if (player == null || GorillaTagger.Instance == null) return false;
++		bool anyContact = player.LeftHand.isColliding || player.LeftHand.wasColliding
++			|| player.RightHand.isColliding || player.RightHand.wasColliding;
++		branchAssistLatch.Observe(anyContact, Time.unscaledTime);
++		bool active = ControllerInputPoller.instance != null && ControllerInputPoller.instance.rightControllerSecondaryButton;
++		if (!active || !enableBranches || !enableBranchAssist || !branchAssistLatch.Armed
++			|| wallStrokeCollider != null || doubleWallLeft != null || doubleWallRight != null
++			|| wallManeuverSource != null || IsWallTransitionActive) return false;
++		Rigidbody body = player.GetComponent<Rigidbody>();
++		if (body == null || body.isKinematic || player.disableMovement || Time.timeScale <= 0f) return false;
++		Transform head = GorillaTagger.Instance.headCollider.transform;
++		float scale = player.scale;
++		for (int i = 0; i < 2; i++)
++		{
++			bool right = i == 0;
++			var hand = right ? player.RightHand : player.LeftHand;
++			Collider surface = hand.lastHitInfo.collider;
++			bool wood = surface != null && surface.enabled && surface.gameObject.activeInHierarchy
++				&& IsBranchSurface(surface, hand.lastHitInfo.point, scale);
++			bool tracked = IsBranchAssistTracked(right);
++			if (Vector3.Distance(head.position, hand.GetLastPosition()) > GetHandReach(right, scale) + PalmRadius(scale)) continue;
++			if (!ContactStroke.TryBranchAssistVelocity(active, enableBranches && enableBranchAssist, tracked,
++				hand.isColliding, wood, branchAssistLatch.Armed, head.forward, hand.lastHitInfo.normal,
++				body.linearVelocity, branchSpeed, player.maxJumpSpeed * scale, scale, out var assisted)) continue;
++			// Prepare normal hand withdrawal first. Keep every world collider enabled;
++			// do not teleport visible hands or send remote sound RPCs.
++			BeginAssistedBranchRelease(right, head.forward, scale);
++			branchAssistLatch.Consume(Time.unscaledTime);
++			body.linearVelocity = assisted;
++			NaturalMotion.RecordBranchAssist(assisted);
++			currentLocomotionState = contactMotionNotice = "Branch assist: real hand contact / one-shot gaze launch";
++			return true;
++		}
++		return false;
++	}
++
++	private static bool IsBranchAssistTracked(bool right)
++	{
++		// The installed tracking handler is internal; use its own public validity
++		// properties through cached reflection, and refuse if unavailable.
++		object? tracking = NativeControllerInstance?.GetValue(null, null);
++		PropertyInfo? valid = right ? NativeRightTracked : NativeLeftTracked;
++		return tracking != null && valid != null && valid.GetValue(tracking, null) is bool tracked && tracked;
++	}
++
++	private static void BeginAssistedBranchRelease(bool right, Vector3 gaze, float scale)
++	{
++		var hand = right ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
++		branchSwingCollider = hand.lastHitInfo.collider;
++		branchSwingContact = hand.lastHitInfo.point;
++		branchSwingPush = hand.lastHitInfo.normal.normalized;
++		branchSwingHandRight = lastBranchHandRight = right;
++		branchPushGaze = gaze;
++		branchLaunchDirection = gaze.normalized * Mathf.Min(Mathf.Clamp(branchSpeed, 2f, 14f) * scale, GTPlayer.Instance.maxJumpSpeed * scale);
++		branchReleaseTime = Time.time;
++		branchReleasing = directBranchHit = isBranchSwinging = true;
++		strokeCommanded = false;
++		stalledContactTime = 0f;
++		branchStrokeVelocity = contactTravelIntent = Vector3.zero;
++		contactTransferPush = false;
++		branchNeedsReplant = branchReplantTargetValid = branchIdleReleasing = false;
++		branchWrapCollider = automaticWoodCollider = branchCatchCollider = null;
++		plannedBranchCatch = default;
++		branchCatchDeadline = 0f;
++		lockedBranchTarget = targetedNextBranch = Vector3.zero;
++		ClearGroundTransition();
++		wallStrokeCollider = doubleWallLeft = doubleWallRight = wallManeuverSource = null;
++		HideBranchPathVisualizer();
++		ReleaseWallHand(right, gaze, scale);
++		ReleaseWallHand(!right, gaze, scale);
+ 	}
+ 
+ 	private static float NativeBranchLaunchGain()
+--- before/ContactStroke.cs
++++ ContactStroke.cs
+@@ -212,6 +212,52 @@
+ 			launch = gaze.normalized * speed;
+ 			return true;
+ 		}
++
++		public struct BranchAssistLatch
++		{
++			private bool used;
++			private int clearFrames;
++			private float nextLaunch;
++			public bool Armed => !used;
++
++			public void Observe(bool anyContact, float now)
++			{
++				clearFrames = anyContact ? 0 : Mathf.Min(clearFrames + 1, 2);
++				if (clearFrames >= 2 && now >= nextLaunch) used = false;
++			}
++
++			public void Consume(float now)
++			{
++				used = true;
++				clearFrames = 0;
++				nextLaunch = now + 0.18f;
++			}
++		}
++
++		public static bool TryBranchAssistVelocity(bool active, bool enabled, bool tracked,
++			bool contact, bool wood, bool armed, Vector3 gaze, Vector3 normal, Vector3 current,
++			float speed, float nativeLimit, float scale, out Vector3 assisted)
++		{
++			assisted = current;
++			if (!active || !enabled || !tracked || !contact || !wood || !armed
++				|| !FiniteVector(gaze) || !FiniteVector(normal) || !FiniteVector(current)
++				|| !FinitePositive(speed) || !FinitePositive(nativeLimit) || !FinitePositive(scale)
++				|| scale <= 0.01f || !IsUsefulBranchContact(normal, gaze)) return false;
++			float cap = Mathf.Min(14f * scale, nativeLimit);
++			Vector3 desired = gaze.normalized * Mathf.Min(Mathf.Clamp(speed, 2f, 14f) * scale, cap);
++			// Exact heading for ordinary incoming speeds; cap extreme collision/other
++			// mod corrections rather than applying an unbounded velocity change.
++			assisted = current + Vector3.ClampMagnitude(desired - current, cap * 2f);
++			return FiniteVector(assisted);
++		}
++
++		private static bool FinitePositive(float value)
++			=> !float.IsNaN(value) && !float.IsInfinity(value) && value > 0f;
++
++		private static bool FiniteVector(Vector3 value)
++			=> !float.IsNaN(value.x) && !float.IsInfinity(value.x)
++				&& !float.IsNaN(value.y) && !float.IsInfinity(value.y)
++				&& !float.IsNaN(value.z) && !float.IsInfinity(value.z);
+ 
+ 		public static Vector3 DirectBranchStrokeVelocity(Vector3 desired, Vector3 previous,
+ 			float gain, float elapsed, float scale, float dt)
+--- before/NaturalMotion.cs
++++ NaturalMotion.cs
+@@ -4,34 +4,30 @@
+ namespace StupidTemplate.Patches
+ {
+ 	/// <summary>
+-	/// NaturalMotion is the single place where this project records its one
+-	/// non-negotiable rule:
++	/// Movement policy: real contacts only, with the user's explicit branch-assist
++	/// exception. Ground/wall strokes and legacy artificial forces stay unassisted.
++	/// Branch assist is one capped gaze launch from current native wood hand contact;
++	/// no proximity launch, repeated airborne steering or disabled world colliders.
++	/// check_natural_motion.ps1 permits only the audited contact-gated writer.
++	/// Historical rationale for the refused legacy sites:
++	/// Existing wall stabilizers, jukes, tag lunges and fabricated platforms stay
++	/// refused; enabling branch assistance must not enable those legacy behaviors.
+ 	///
+-	///     THE MOD NEVER MOVES THE PLAYER. YOU MOVE THE PLAYER.
+-	///
+-	/// Gorilla Tag already moves you the moment your hands push off real wood, so the
+-	/// mod's only job is to place and stroke your hands. Everything below exists so
+-	/// that a body force can never be applied quietly again:
+-	///
+-	///   * no direct Rigidbody writes on the player (velocity / linearVelocity /
+-	///     AddForce / MovePosition / MoveRotation);
+-	///   * no fabricated colliders parked under your hands so you can push off a
+-	///     wall or trunk that is not actually there.
+-	///
+-	/// Every RefuseBodyForce call below is permanent by design: it marks the spot
+-	/// where an artificial launch used to happen and declines to apply it. If you
+-	/// are asked to "make the mod climb better", do NOT replace these calls with
+-	/// velocity writes - improve WHERE and WHEN the hands are placed instead, and
+-	/// let GT's own contact solver do the pushing.
+-	///
+-	/// check_natural_motion.ps1 fails the build if a player-body force is written
+-	/// anywhere in this project, so a reintroduced launch will not compile.
++	/// The only authorized body write is TryApplyBranchContactAssist; all legacy
++	/// RefuseBodyForce sites remain refusals. The guard rejects other body writers.
+ 	/// </summary>
+ 	public static class NaturalMotion
+ 	{
+-		/// <summary>Hand-contact-driven locomotion only. Kept as a named flag so the
+-		/// intent is greppable, not as a switch to turn the old behaviour back on.</summary>
++		/// <summary>All assisted launches still require a real native hand contact.</summary>
+ 		public static bool HandContactOnly = true;
++
++		public static int BranchAssists { get; private set; }
++		public static float LastBranchAssistSpeed { get; private set; }
++		public static void RecordBranchAssist(Vector3 velocity)
++		{
++			BranchAssists++;
++			LastBranchAssistSpeed = velocity.magnitude;
++		}
+ 
+ 		/// <summary>How many artificial body forces have been declined this session.</summary>
+ 		public static int RefusedBodyForces { get; private set; }
+@@ -63,6 +59,8 @@
+ 		/// <summary>Clears the counters so you can watch a fresh climb from zero.</summary>
+ 		public static void ResetCounters()
+ 		{
++			BranchAssists = 0;
++			LastBranchAssistSpeed = 0f;
+ 			RefusedBodyForces = 0;
+ 			LastRefusedSite = "";
+ 			LastRefusedMagnitude = 0f;
+@@ -73,7 +71,7 @@
+ 		/// <summary>
+ 		/// Called wherever this mod used to write the player's rigidbody velocity.
+ 		/// The intended force is recorded for diagnostics and then dropped on the
+-		/// floor - the player only moves through real hand contact.
++		/// floor. Only the separate audited branch-contact assist may write velocity.
+ 		/// </summary>
+ 		public static void RefuseBodyForce(string site, Vector3 intended = default)
+ 		{
+--- before/Plugin.cs
++++ Plugin.cs
+@@ -137,6 +137,7 @@
+ 
+ 	// ── MECHANIC TOGGLES (GENERAL PAGE) ──
+ 	public static bool enableBranches = true;
++	public static bool enableBranchAssist = true;
+ 	public static bool enableWalls = true;
+ 	public static bool enableDoubleWalls = true;
+ 	public static bool enableGround = true;
+@@ -145,10 +146,9 @@
+ 	public static int currentGuiTab = 0;
+ 
+ 	/// <summary>
+-	/// Branch Speed is a HAND setting, not a body velocity. The mod never pushes the
+-	/// player (see NaturalMotion), so this slider now sets how far the planted hand
+-	/// sweeps across the bark (BranchStrokeReach) and how fast the stroke repeats
+-	/// (BranchStrokeCadence). More contact travel is what moves you, naturally.
++	/// Branch Speed controls hand strokes and the optional contact-gated assist's
++	/// desired gaze speed. Assisted launch is capped by native maxJumpSpeed and
++	/// fires once per actual wood-contact episode, never continuously in air.
+ 	/// </summary>
+ 	public static float branchSpeed = 6.8f;
+ 
+@@ -2364,7 +2364,7 @@
+ 				GUILayout.Label("Enable/disable mechanics when turning on the mod (B):", stLabel);
+ 				GUILayout.Space(2f);
+ 
+-				enableBranches = GUILayout.Toggle(enableBranches, " Branches (Auto-Catch, Vault, Surf)");
++				enableBranches = GUILayout.Toggle(enableBranches, " Branches (Gaze Hit-Off / Catch)");
+ 				enableWalls = GUILayout.Toggle(enableWalls, " Walls (Tree Scaling, Slip-Slap, Plats)");
+ 				enableDoubleWalls = GUILayout.Toggle(enableDoubleWalls, " Double Walls (Side-to-Side Bounce)");
+ 				enableGround = GUILayout.Toggle(enableGround, " Ground (Terrain-Matching Sprint)");
+@@ -2393,28 +2393,28 @@
+ 				HLine();
+ 				GUILayout.Space(4f);
+ 
+-				// ── NATURAL MOTION: LIVE PROOF THAT NOTHING PUSHES YOU ──
++				// ── MOVEMENT POLICY / CONTACT-GATED ASSIST ──
+ 				if (stSection != null && stSection.normal != null)
+ 				{
+ 					stSection.normal.textColor = new Color(0.35f, 0.95f, 0.5f);
+ 				}
+-				GUILayout.Label("NATURAL MOTION - CONTACT-ONLY PROOF", stSection);
+-				GUILayout.Label("This mod never writes your body velocity. Every push it would have applied is declined and counted below; your own hands on real wood are what move you.", stLabel);
++				GUILayout.Label("CONTACT MOVEMENT / BRANCH ASSIST", stSection);
++				GUILayout.Label("Optional branch assist sets capped gaze velocity once after real native hand contact. No airborne thrust, wall assist, disabled collisions or proximity launches.", stLabel);
+ 				GUILayout.Label($"Body forces refused this session: {NaturalMotion.RefusedBodyForces}", stValue);
+ 				if (NaturalMotion.RefusedBodyForces > 0)
+ 				{
+ 					GUILayout.Label($"  last site: {NaturalMotion.LastRefusedSite}", stValue);
+ 					GUILayout.Label($"  last declined push: {NaturalMotion.LastRefusedMagnitude:F2} m/s, {NaturalMotion.SecondsSinceLastRefusal:F1}s ago", stValue);
+ 				}
+-				GUILayout.Label("Pushing you right now: NOTHING (hand contact only)", stValue);
++				GUILayout.Label($"Branch assists: {NaturalMotion.BranchAssists} | last commanded speed: {NaturalMotion.LastBranchAssistSpeed:F2} m/s", stValue);
+ 				GUILayout.Label($"  hands on wood: {HandContactSummary()}", stValue);
+-				GUILayout.Label($"  your speed: {PlayerSpeed():F2} m/s, produced by your hands", stValue);
++				GUILayout.Label($"  current native body speed: {PlayerSpeed():F2} m/s", stValue);
+ 				if (NaturalMotion.RefusedBodyForces > 0)
+ 				{
+ 					GUILayout.Label("Refusals by site:", stValue);
+ 					GUILayout.Label(RefusalBreakdownText(), stLabel);
+ 				}
+-				if (GUILayout.Button("Reset refusal counters", GUILayout.Height(22f)))
++				if (GUILayout.Button("Reset movement counters", GUILayout.Height(22f)))
+ 				{
+ 					NaturalMotion.ResetCounters();
+ 				}
+@@ -2552,8 +2552,10 @@
+ 					stSection.normal.textColor = new Color(0.35f, 0.95f, 0.5f);
+ 				}
+ 				GUILayout.Label("BRANCHES & MESH NAVIGATION", stSection);
+-				enableBranches = GUILayout.Toggle(enableBranches, " Branches Auto-Path & Surfing Enabled");
+-				branchSpeed = Slider("Branch Hand Speed", branchSpeed, 2f, 14f);
++				enableBranches = GUILayout.Toggle(enableBranches, " Branch Gaze Hit-Off Enabled");
++				enableBranchAssist = GUILayout.Toggle(enableBranchAssist, " Branch contact launch assist (one-shot)");
++				branchSpeed = Slider("Branch Speed", branchSpeed, 2f, 14f);
++				GUILayout.Label(enableBranchAssist ? "Assist ON: real hand contact required; native speed cap applies" : "Assist OFF: hand strokes only", stValue);
+ 				GUILayout.Label($"  -> {BranchStrokeReach * 100f:F0} cm hand sweep, {BranchStrokeCadence:F2}s per stroke", stValue);
+ 				showBranchPathLines = GUILayout.Toggle(showBranchPathLines, " Show Branch Path Lines");
+ 
+@@ -2642,7 +2644,7 @@
+ 	/// forces this mod has declined, i.e. pushes you never received.</summary>
+ 	private static string NaturalMotionStripHeadline()
+ 	{
+-		return $"BODY FORCES REFUSED: {NaturalMotion.RefusedBodyForces}";
++		return $"BRANCH ASSIST {(enableBranchAssist ? "ON" : "OFF")}: {NaturalMotion.BranchAssists} | OTHER FORCES REFUSED: {NaturalMotion.RefusedBodyForces}";
+ 	}
+ 
+ 	/// <summary>Second line of the strip: where the last refusal came from, so the
+@@ -2651,9 +2653,9 @@
+ 	{
+ 		if (NaturalMotion.RefusedBodyForces == 0)
+ 		{
+-			return "nothing has pushed you - hand contact only";
+-		}
+-		return $"last: {NaturalMotion.LastRefusedSite} ({NaturalMotion.SecondsSinceLastRefusal:F1}s ago) - hand contact only";
++			return "branch assist requires real hand contact; ground/walls unassisted";
++		}
++		return $"last: {NaturalMotion.LastRefusedSite} ({NaturalMotion.SecondsSinceLastRefusal:F1}s ago) - legacy force refused";
+ 	}
+ 
+ 	private static int cachedRefusalBreakdownCount = -1;
+--- before/check_natural_motion.ps1
++++ check_natural_motion.ps1
+@@ -1,16 +1,10 @@
+ # check_natural_motion.ps1
+ #
+-# Fails the build if this mod moves the player without the player touching
+-# anything. Read NaturalMotion.cs first - it explains the rule and why it exists.
+-#
+-# Why this file exists: "make the mod climb better" is repeatedly answered by
+-# writing player rigidbody velocity straight from a gaze direction, which lets
+-# the player fly without touching a branch. That is the one thing this project
+-# does not do, so the build refuses it instead of trusting a future edit.
+-#
+-# Allowed: reading velocity (look-ahead, damping estimates, diagnostics).
+-# Forbidden: assigning it, or calling AddForce/MovePosition/MoveRotation on the
+-# player. Improve WHERE and WHEN the hands are placed instead.
++# Reject body writers everywhere except the one explicitly authorized branch
++# assist method. Its current-native-contact, tracking, activation, latch and
++# branch-classification gate is audited below and in compiled regression tests.
++# No wildcard/file-wide exemption: a second writer in that method also fails.
++# Ground/walls, proximity launches and airborne/repeated thrust stay forbidden.
+ 
+ [CmdletBinding()]
+ param(
+@@ -48,11 +42,41 @@
+     Where-Object { $skipDirNames -notcontains $_.Directory.Name -and $_.FullName -notmatch '[\\/](bin|obj|scratch)[\\/]' } |
+     Sort-Object FullName
+ 
++if (@($files | Where-Object Name -eq 'ContactLocomotion.cs').Count -ne 1) {
++    throw 'Exactly one production ContactLocomotion.cs must be scanned; an empty/ignored directory is not a passing audit.'
++}
+ $violations = New-Object System.Collections.Generic.List[string]
+ 
+ foreach ($file in $files) {
+     $code = Remove-Comments (Get-Content -LiteralPath $file.FullName -Raw)
+     $relative = $file.FullName.Substring($ProjectDir.TrimEnd('\', '/').Length).TrimStart('\', '/')
++
++    if ($file.Name -eq 'ContactLocomotion.cs') {
++        $start = [regex]::Matches($code, 'private static bool TryApplyBranchContactAssist\(\)\s*\{')
++        if ($start.Count -ne 1) { throw 'Exactly one audited branch-assist method is required.' }
++        $open = $code.IndexOf('{', $start[0].Index)
++        $depth = 1; $end = $open + 1
++        while ($depth -gt 0 -and $end -lt $code.Length) {
++            if ($code[$end] -eq '{') { $depth++ }
++            if ($code[$end] -eq '}') { $depth-- }
++            $end++
++        }
++        if ($depth -ne 0) { throw 'Unbalanced audited method.' }
++        $method = $code.Substring($open, $end - $open)
++        foreach ($gate in @('branchAssistLatch.Observe', '!active || !enableBranches || !enableBranchAssist || !branchAssistLatch.Armed',
++            'surface.enabled && surface.gameObject.activeInHierarchy', 'IsBranchSurface(surface, hand.lastHitInfo.point, scale)',
++            'IsBranchAssistTracked(right)',
++            'ContactStroke.TryBranchAssistVelocity', 'hand.isColliding, wood, branchAssistLatch.Armed',
++            'GetHandReach(right, scale) + PalmRadius(scale)', 'body.isKinematic', 'player.disableMovement', 'Time.timeScale <= 0f', 'BeginAssistedBranchRelease',
++            'branchAssistLatch.Consume(Time.unscaledTime)')) {
++            if (!$method.Contains($gate)) { throw "Audited assist missing required gate: $gate" }
++        }
++        $writer = [regex]::Matches($method, '\bbody\.linearVelocity = assisted;')
++        if ($writer.Count -ne 1) { throw 'Exactly one gated branch-assist assignment is required.' }
++        # Blank only that specific assignment; every remaining writer is rejected.
++        $offset = $open + $writer[0].Index
++        $code = $code.Remove($offset, $writer[0].Length).Insert($offset, (' ' * $writer[0].Length))
++    }
+ 
+     foreach ($rule in $rules) {
+         foreach ($match in [regex]::Matches($code, $rule.Pattern)) {
+@@ -69,8 +93,8 @@
+ if ($violations.Count -gt 0) {
+     Write-Host ''
+     Write-Host 'NATURAL MOTION CHECK FAILED' -ForegroundColor Red
+-    Write-Host 'This project never moves the player. See NaturalMotion.cs.' -ForegroundColor Red
+-    Write-Host 'Drive the hands; let Gorilla Tag''s own contact solver push the body.' -ForegroundColor Red
++    Write-Host 'Only the audited one-shot native branch-contact assist may write velocity.' -ForegroundColor Red
++    Write-Host 'Other body writers, repeated thrust, and bypassed contact gates are forbidden.' -ForegroundColor Red
+     Write-Host ''
+     foreach ($v in $violations) {
+         Write-Host "  $v"
+@@ -79,5 +103,5 @@
+     exit 1
+ }
+ 
+-Write-Host "Natural motion check OK: $($files.Count) source files, no body force applied without contact."
++Write-Host "Natural motion check OK: $($files.Count) source files; only the audited native branch-contact assist writer is permitted."
+ exit 0
+--- before/check_contact_strokes.ps1
++++ check_contact_strokes.ps1
+@@ -1064,6 +1064,88 @@
+     Assert (![StupidTemplate.Patches.ContactStroke]::TryDirectBranchLaunch($true,$zero,$up,6.8*$scale,[ref]$launch)) 'missing gaze cannot authorize hit'
+     Assert (![StupidTemplate.Patches.ContactStroke]::TryDirectBranchLaunch($true,$reportLook,$zero,6.8*$scale,[ref]$launch)) 'missing support normal cannot authorize hit'
+ }
++# Explicitly authorized contact-triggered branch velocity assistance. This is
++# not a relaxation for any legacy force site or for airborne steering.
++$assistCalls = Calls $type 'TryApplyBranchContactAssist'
++Assert ($assistCalls -match 'TryBranchAssistVelocity' -and $assistCalls -match 'IsBranchSurface' -and $assistCalls -match 'IsBranchAssistTracked' -and (Calls $type 'IsBranchAssistTracked') -match 'PropertyInfo::GetValue') 'assist independently validates compiled branch identity and native tracking'
++Assert ($assistCalls -match 'BeginAssistedBranchRelease' -and $assistCalls -match 'BranchAssistLatch::Consume' -and $assistCalls -match 'Rigidbody::set_linearVelocity') 'one-shot assist prepares withdrawal and consumes latch before writing native velocity'
++Assert ((Calls $type 'ObserveContactResult') -match 'TryApplyBranchContactAssist') 'post-solver observation owns assist after native jump calculation'
++Assert ((Calls $type 'AutoBranch') -notmatch 'TryApplyBranchContactAssist') 'prefix never writes pre-solver assistance'
++$assistOps = (($type.Methods | Where-Object Name -eq 'TryApplyBranchContactAssist').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++foreach ($field in @('enableBranches','enableBranchAssist','rightControllerSecondaryButton','wallStrokeCollider','doubleWallLeft','wallManeuverSource','disableMovement')) {
++    Assert ($assistOps -match "::$field") "assist validates live $field at point of effect"
++}
++Assert ($assistCalls -match 'get_IsWallTransitionActive' -and $assistCalls -match 'get_isKinematic' -and $assistCalls -match 'get_timeScale' -and $assistCalls -match 'GetHandReach') 'wall transitions, invalid body and out-of-reach native palms cannot authorize assist'
++$trackingInit = (($type.Methods | Where-Object Name -eq '.cctor').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++Assert ($trackingInit -match 'ConnectedControllerHandler' -and $trackingInit -match 'RightValid' -and $trackingInit -match 'LeftValid') 'internal native tracking adapter reads real validity properties rather than assuming valid'
++Assert ((Calls $type 'BeginAssistedBranchRelease') -match 'ReleaseWallHand' -and (Calls $type 'BeginAssistedBranchRelease') -match 'ClearGroundTransition') 'assisted arms withdraw rather than remaining a second planted anchor'
++$velocityWrites = @()
++foreach ($method in $type.Methods) {
++    if (!$method.HasBody) { continue }
++    foreach ($ins in $method.Body.Instructions) {
++        if ($ins.Operand -and $ins.OpCode.Name -match '^call' -and $ins.Operand.ToString() -match 'Rigidbody::(set_linearVelocity|set_velocity|AddForce|MovePosition)') { $velocityWrites += $method.Name }
++    }
++}
++Assert ($velocityWrites.Count -eq 1 -and $velocityWrites[0] -eq 'TryApplyBranchContactAssist') 'delivered controller has exactly one body writer, only in audited contact method'
++foreach ($name in @('ResetContactStrokes','ClearBranchCommitment','BeginHandCommandFrame')) {
++    $ops = (($type.Methods | Where-Object Name -eq $name).Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++    Assert ($ops -notmatch '::branchAssistLatch') 'activation toggles and mode resets cannot rearm a still-planted assist'
++}
++foreach ($scale in @(0.5,1,2)) {
++    foreach ($hz in @(72,90,120)) {
++        $latch = [StupidTemplate.Patches.ContactStroke+BranchAssistLatch]::new()
++        Assert ($latch.Armed) 'fresh scene/contact latch is initially armed'
++        $latch.Consume(10)
++        for ($i=1; $i -le $hz; $i++) {
++            $latch.Observe($true,(10+$i/$hz))
++            Assert (!$latch.Armed) 'continuous contact cannot repeat assist even long after cooldown'
++        }
++        $latch.Observe($false,11.01)
++        Assert (!$latch.Armed) 'single solver contact flicker does not rearm'
++        $latch.Observe($true,11.02)
++        $latch.Observe($false,11.03)
++        Assert (!$latch.Armed) 'an intervening touch resets contact-clear confirmation'
++        $latch.Observe($false,11.04)
++        Assert ($latch.Armed) 'two native-clear frames after cooldown rearm next actual collision'
++        $latch.Consume(12)
++        $latch.Observe($false,12.01); $latch.Observe($false,12.02)
++        Assert (!$latch.Armed) 'clearing contact cannot bypass minimum inter-launch interval'
++        $latch.Observe($false,12.20)
++        Assert ($latch.Armed) 'sustained clear contact rearms after interval'
++        foreach ($fixture in @(
++            @{ gaze=$reportLook; n=$reportNormal },
++            @{ gaze=$forward; n=$up },
++            @{ gaze=$up; n=$up },
++            @{ gaze=[UnityEngine.Vector3]::new(0.2,-0.6,0.8).normalized; n=[UnityEngine.Vector3]::new(1,0,0) }
++        )) {
++            foreach ($incoming in @($zero,($fixture.gaze*3*$scale),($fixture.gaze*(-4*$scale)),([UnityEngine.Vector3]::new(2,-3,1)*$scale))) {
++                $out=$zero
++                $ok=[StupidTemplate.Patches.ContactStroke]::TryBranchAssistVelocity($true,$true,$true,$true,$true,$true,$fixture.gaze,$fixture.n,$incoming,7,8*$scale,$scale,[ref]$out)
++                Assert $ok 'real useful tracked branch contact authorizes a capped launch'
++                Assert (($out-$fixture.gaze.normalized*(7*$scale)).magnitude -lt 0.00002) 'ordinary incoming movement becomes exact gaze velocity, not a stacked boost'
++                Assert (($out-$incoming).magnitude -le 16*$scale+0.00002) 'launch correction stays capped at twice native limit'
++            }
++        }
++        for ($gate=0; $gate -lt 6; $gate++) {
++            $g=@($true,$true,$true,$true,$true,$true); $g[$gate]=$false
++            $out=$zero
++            Assert (![StupidTemplate.Patches.ContactStroke]::TryBranchAssistVelocity($g[0],$g[1],$g[2],$g[3],$g[4],$g[5],$reportLook,$reportNormal,$zero,7,8*$scale,$scale,[ref]$out)) 'each activation/enable/tracking/current-contact/wood/armed gate is mandatory'
++        }
++        foreach ($speed in @(2,6.8,14,100)) {
++            $out=$zero
++            Assert ([StupidTemplate.Patches.ContactStroke]::TryBranchAssistVelocity($true,$true,$true,$true,$true,$true,$forward,$up,$zero,$speed,8*$scale,$scale,[ref]$out)) 'valid speed setting launches at every refresh/player scale'
++            Assert ($out.magnitude -le 8*$scale+0.00001 -and $out.magnitude -le 14*$scale+0.00001) 'slider cannot exceed native/absolute launch cap'
++        }
++        $out=$zero
++        Assert (![StupidTemplate.Patches.ContactStroke]::TryBranchAssistVelocity($true,$true,$true,$true,$true,$true,$reportLook,($reportNormal*(-1)),$zero,7,8*$scale,$scale,[ref]$out)) 'force cannot launch through supporting wood or silently turn gaze sideways'
++        Assert ([StupidTemplate.Patches.ContactStroke]::TryBranchAssistVelocity($true,$true,$true,$true,$true,$true,$forward,$up,($forward*(-100*$scale)),7,8*$scale,$scale,[ref]$out)) 'extreme incoming collision uses bounded correction'
++        Assert (($out-$forward*(-100*$scale)).magnitude -le 16*$scale+0.00001) 'extreme incoming velocity never gets an unlimited snap correction'
++        foreach ($bad in @([single]::NaN,[single]::PositiveInfinity,[single]::NegativeInfinity)) {
++            Assert (![StupidTemplate.Patches.ContactStroke]::TryBranchAssistVelocity($true,$true,$true,$true,$true,$true,([UnityEngine.Vector3]::new($bad,0,1)),$up,$zero,7,8*$scale,$scale,[ref]$out)) 'invalid gaze cannot write a nonfinite body velocity'
++            Assert (![StupidTemplate.Patches.ContactStroke]::TryBranchAssistVelocity($true,$true,$true,$true,$true,$true,$forward,$up,$zero,$bad,8*$scale,$scale,[ref]$out)) 'invalid slider cannot authorize assistance'
++        }
++    }
++}
+ $asm.Dispose()
+ Write-Host "Contact stroke regression OK: $script:checks assertions (72/90/120 Hz, +/-50 degree slopes, up/down target selection, full branch counter-motion, scaling release/pressure, bounded wall handoffs, compiled solver wiring)."
+ Write-Host 'These are trajectory/assembly checks, NOT a Unity physics or headset playtest.'

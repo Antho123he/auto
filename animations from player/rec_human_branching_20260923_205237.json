@@ -1,0 +1,2605 @@
+{
+  "ClipName": "rec_human_branching_20260923_205237",
+  "RecordedAt": "2026-09-23T20:52:37",
+  "Duration": 0.706222534,
+  "FPS": 72,
+  "Frames": [
+    {
+      "TimeOffset": 0.0,
+      "HeadPos": {
+        "x": -37.6583023,
+        "y": 3.09942722,
+        "z": -41.6888924
+      },
+      "LookDir": {
+        "x": 0.9854875,
+        "y": -0.145247191,
+        "z": -0.0878480151
+      },
+      "LeftHandPos": {
+        "x": -37.894825,
+        "y": 2.33082771,
+        "z": -41.1632462
+      },
+      "RightHandPos": {
+        "x": -38.02195,
+        "y": 2.20887184,
+        "z": -41.1309547
+      },
+      "LeftHandRelHead": {
+        "x": -0.236522675,
+        "y": -0.7685995,
+        "z": 0.5256462
+      },
+      "RightHandRelHead": {
+        "x": -0.363647461,
+        "y": -0.8905554,
+        "z": 0.5579376
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.206666678,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48774481,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.0307922363,
+      "HeadPos": {
+        "x": -37.66115,
+        "y": 3.10099125,
+        "z": -41.6861572
+      },
+      "LookDir": {
+        "x": 0.9883675,
+        "y": -0.13269341,
+        "z": -0.0743114
+      },
+      "LeftHandPos": {
+        "x": -37.8894119,
+        "y": 2.32825947,
+        "z": -41.15955
+      },
+      "RightHandPos": {
+        "x": -38.0211258,
+        "y": 2.207446,
+        "z": -41.1297379
+      },
+      "LeftHandRelHead": {
+        "x": -0.22826004,
+        "y": -0.7727318,
+        "z": 0.5266075
+      },
+      "RightHandRelHead": {
+        "x": -0.3599739,
+        "y": -0.893545151,
+        "z": 0.5564194
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.206666678,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.485503,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.0402526855,
+      "HeadPos": {
+        "x": -37.6655464,
+        "y": 3.10001373,
+        "z": -41.6832542
+      },
+      "LookDir": {
+        "x": 0.990928352,
+        "y": -0.11996451,
+        "z": -0.0605737455
+      },
+      "LeftHandPos": {
+        "x": -37.8854523,
+        "y": 2.32487,
+        "z": -41.15742
+      },
+      "RightHandPos": {
+        "x": -38.0196533,
+        "y": 2.20918655,
+        "z": -41.1289558
+      },
+      "LeftHandRelHead": {
+        "x": -0.219905853,
+        "y": -0.7751436,
+        "z": 0.52583313
+      },
+      "RightHandRelHead": {
+        "x": -0.3541069,
+        "y": -0.8908272,
+        "z": 0.5542984
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.480963,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.0493927,
+      "HeadPos": {
+        "x": -37.66591,
+        "y": 3.099639,
+        "z": -41.678875
+      },
+      "LookDir": {
+        "x": 0.9917891,
+        "y": -0.120389774,
+        "z": -0.043132294
+      },
+      "LeftHandPos": {
+        "x": -37.880928,
+        "y": 2.32328129,
+        "z": -41.15288
+      },
+      "RightHandPos": {
+        "x": -38.0179825,
+        "y": 2.2089386,
+        "z": -41.12836
+      },
+      "LeftHandRelHead": {
+        "x": -0.215019226,
+        "y": -0.776357651,
+        "z": 0.525993347
+      },
+      "RightHandRelHead": {
+        "x": -0.352073669,
+        "y": -0.89070034,
+        "z": 0.5505142
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48039532,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.0609283447,
+      "HeadPos": {
+        "x": -37.66598,
+        "y": 3.10037231,
+        "z": -41.6784363
+      },
+      "LookDir": {
+        "x": 0.9917892,
+        "y": -0.120389804,
+        "z": -0.04313253
+      },
+      "LeftHandPos": {
+        "x": -37.881,
+        "y": 2.32401466,
+        "z": -41.1524429
+      },
+      "RightHandPos": {
+        "x": -38.01806,
+        "y": 2.209672,
+        "z": -41.1279221
+      },
+      "LeftHandRelHead": {
+        "x": -0.215019226,
+        "y": -0.776357651,
+        "z": 0.525993347
+      },
+      "RightHandRelHead": {
+        "x": -0.352077484,
+        "y": -0.89070034,
+        "z": 0.5505142
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48055935,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.07141113,
+      "HeadPos": {
+        "x": -37.66218,
+        "y": 3.10291481,
+        "z": -41.67157
+      },
+      "LookDir": {
+        "x": 0.9926058,
+        "y": -0.118292257,
+        "z": -0.0272071417
+      },
+      "LeftHandPos": {
+        "x": -37.87787,
+        "y": 2.33075714,
+        "z": -41.1469574
+      },
+      "RightHandPos": {
+        "x": -38.0173454,
+        "y": 2.21045017,
+        "z": -41.1282
+      },
+      "LeftHandRelHead": {
+        "x": -0.2156868,
+        "y": -0.772157669,
+        "z": 0.5246124
+      },
+      "RightHandRelHead": {
+        "x": -0.355163574,
+        "y": -0.892464638,
+        "z": 0.5433693
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48483682,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.08253479,
+      "HeadPos": {
+        "x": -37.6596146,
+        "y": 3.10664749,
+        "z": -41.6680832
+      },
+      "LookDir": {
+        "x": 0.9924083,
+        "y": -0.121795878,
+        "z": -0.0170846358
+      },
+      "LeftHandPos": {
+        "x": -37.8693237,
+        "y": 2.33278656,
+        "z": -41.14554
+      },
+      "RightHandPos": {
+        "x": -38.01779,
+        "y": 2.21274567,
+        "z": -41.1302834
+      },
+      "LeftHandRelHead": {
+        "x": -0.209709167,
+        "y": -0.773860931,
+        "z": 0.522544861
+      },
+      "RightHandRelHead": {
+        "x": -0.358177185,
+        "y": -0.8939018,
+        "z": 0.537799835
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48842525,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.09364319,
+      "HeadPos": {
+        "x": -37.6536942,
+        "y": 3.11542416,
+        "z": -41.6664543
+      },
+      "LookDir": {
+        "x": 0.9928485,
+        "y": -0.119134165,
+        "z": -0.007675269
+      },
+      "LeftHandPos": {
+        "x": -37.8606567,
+        "y": 2.3429575,
+        "z": -41.14395
+      },
+      "RightHandPos": {
+        "x": -38.0184555,
+        "y": 2.21534538,
+        "z": -41.13402
+      },
+      "LeftHandRelHead": {
+        "x": -0.206962585,
+        "y": -0.77246666,
+        "z": 0.5225029
+      },
+      "RightHandRelHead": {
+        "x": -0.364761353,
+        "y": -0.9000788,
+        "z": 0.532432556
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.496894,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.105270386,
+      "HeadPos": {
+        "x": -37.6516075,
+        "y": 3.120242,
+        "z": -41.6671677
+      },
+      "LookDir": {
+        "x": 0.9929418,
+        "y": -0.11855527,
+        "z": -0.003364664
+      },
+      "LeftHandPos": {
+        "x": -37.8575363,
+        "y": 2.34909058,
+        "z": -41.1436958
+      },
+      "RightHandPos": {
+        "x": -38.01799,
+        "y": 2.22010422,
+        "z": -41.14189
+      },
+      "LeftHandRelHead": {
+        "x": -0.2059288,
+        "y": -0.771151543,
+        "z": 0.523471832
+      },
+      "RightHandRelHead": {
+        "x": -0.3663826,
+        "y": -0.9001379,
+        "z": 0.5252762
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.50048232,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.115600586,
+      "HeadPos": {
+        "x": -37.6464462,
+        "y": 3.122963,
+        "z": -41.6642151
+      },
+      "LookDir": {
+        "x": 0.99269,
+        "y": -0.120683178,
+        "z": 0.00139766559
+      },
+      "LeftHandPos": {
+        "x": -37.8505135,
+        "y": 2.35232639,
+        "z": -41.138813
+      },
+      "RightHandPos": {
+        "x": -38.0172653,
+        "y": 2.21867085,
+        "z": -41.1439247
+      },
+      "LeftHandRelHead": {
+        "x": -0.20406723,
+        "y": -0.770636559,
+        "z": 0.525402069
+      },
+      "RightHandRelHead": {
+        "x": -0.3708191,
+        "y": -0.9042921,
+        "z": 0.5202904
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.206666678,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.5062,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.127624512,
+      "HeadPos": {
+        "x": -37.6437721,
+        "y": 3.12622643,
+        "z": -41.6632233
+      },
+      "LookDir": {
+        "x": 0.9927503,
+        "y": -0.120059133,
+        "z": 0.00570680946
+      },
+      "LeftHandPos": {
+        "x": -37.84635,
+        "y": 2.35449982,
+        "z": -41.1366234
+      },
+      "RightHandPos": {
+        "x": -38.016922,
+        "y": 2.220065,
+        "z": -41.1455574
+      },
+      "LeftHandRelHead": {
+        "x": -0.2025795,
+        "y": -0.7717266,
+        "z": 0.5265999
+      },
+      "RightHandRelHead": {
+        "x": -0.373149872,
+        "y": -0.9061613,
+        "z": 0.517665863
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.509794,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.139450073,
+      "HeadPos": {
+        "x": -37.6429977,
+        "y": 3.12808132,
+        "z": -41.66288
+      },
+      "LookDir": {
+        "x": 0.992771268,
+        "y": -0.119722642,
+        "z": 0.00846214
+      },
+      "LeftHandPos": {
+        "x": -37.8448029,
+        "y": 2.35728741,
+        "z": -41.1353874
+      },
+      "RightHandPos": {
+        "x": -38.0181274,
+        "y": 2.220254,
+        "z": -41.1461
+      },
+      "LeftHandRelHead": {
+        "x": -0.201805115,
+        "y": -0.7707939,
+        "z": 0.5274925
+      },
+      "RightHandRelHead": {
+        "x": -0.3751297,
+        "y": -0.9078274,
+        "z": 0.516780853
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.51113915,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.1499176,
+      "HeadPos": {
+        "x": -37.6425247,
+        "y": 3.128376,
+        "z": -41.6634178
+      },
+      "LookDir": {
+        "x": 0.9927712,
+        "y": -0.11972262,
+        "z": 0.008461784
+      },
+      "LeftHandPos": {
+        "x": -37.84433,
+        "y": 2.357582,
+        "z": -41.1359253
+      },
+      "RightHandPos": {
+        "x": -38.0176544,
+        "y": 2.22054863,
+        "z": -41.146637
+      },
+      "LeftHandRelHead": {
+        "x": -0.201805115,
+        "y": -0.7707939,
+        "z": 0.5274925
+      },
+      "RightHandRelHead": {
+        "x": -0.3751297,
+        "y": -0.9078274,
+        "z": 0.516780853
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.51169324,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.160736084,
+      "HeadPos": {
+        "x": -37.6438942,
+        "y": 3.12564945,
+        "z": -41.6633148
+      },
+      "LookDir": {
+        "x": 0.9937086,
+        "y": -0.111673504,
+        "z": 0.008489898
+      },
+      "LeftHandPos": {
+        "x": -37.84419,
+        "y": 2.352333,
+        "z": -41.13538
+      },
+      "RightHandPos": {
+        "x": -38.01799,
+        "y": 2.220192,
+        "z": -41.1465721
+      },
+      "LeftHandRelHead": {
+        "x": -0.2002945,
+        "y": -0.7733164,
+        "z": 0.527935
+      },
+      "RightHandRelHead": {
+        "x": -0.374095917,
+        "y": -0.9054575,
+        "z": 0.5167427
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.50948739,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.17300415,
+      "HeadPos": {
+        "x": -37.64785,
+        "y": 3.12091446,
+        "z": -41.6639481
+      },
+      "LookDir": {
+        "x": 0.994463861,
+        "y": -0.104340926,
+        "z": 0.0124274427
+      },
+      "LeftHandPos": {
+        "x": -37.8450241,
+        "y": 2.342967,
+        "z": -41.1383057
+      },
+      "RightHandPos": {
+        "x": -38.0200844,
+        "y": 2.216652,
+        "z": -41.14072
+      },
+      "LeftHandRelHead": {
+        "x": -0.197174072,
+        "y": -0.7779474,
+        "z": 0.5256424
+      },
+      "RightHandRelHead": {
+        "x": -0.372234344,
+        "y": -0.904262543,
+        "z": 0.5232277
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.50418735,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.183822632,
+      "HeadPos": {
+        "x": -37.64566,
+        "y": 3.12294483,
+        "z": -41.66671
+      },
+      "LookDir": {
+        "x": 0.9944639,
+        "y": -0.104340941,
+        "z": 0.0124267871
+      },
+      "LeftHandPos": {
+        "x": -37.84284,
+        "y": 2.34499741,
+        "z": -41.1410675
+      },
+      "RightHandPos": {
+        "x": -38.0179,
+        "y": 2.21868229,
+        "z": -41.1434822
+      },
+      "LeftHandRelHead": {
+        "x": -0.197177887,
+        "y": -0.7779474,
+        "z": 0.5256424
+      },
+      "RightHandRelHead": {
+        "x": -0.372238159,
+        "y": -0.904262543,
+        "z": 0.5232277
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.506981,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.194137573,
+      "HeadPos": {
+        "x": -37.64609,
+        "y": 3.12769413,
+        "z": -41.66971
+      },
+      "LookDir": {
+        "x": 0.9944826,
+        "y": -0.102706984,
+        "z": 0.02133627
+      },
+      "LeftHandPos": {
+        "x": -37.8424759,
+        "y": 2.34679413,
+        "z": -41.1460571
+      },
+      "RightHandPos": {
+        "x": -38.0184021,
+        "y": 2.21781254,
+        "z": -41.14175
+      },
+      "LeftHandRelHead": {
+        "x": -0.19638443,
+        "y": -0.7809,
+        "z": 0.5236511
+      },
+      "RightHandRelHead": {
+        "x": -0.372310638,
+        "y": -0.9098816,
+        "z": 0.5279579
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.50822449,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.205352783,
+      "HeadPos": {
+        "x": -37.64595,
+        "y": 3.129095,
+        "z": -41.6721
+      },
+      "LookDir": {
+        "x": 0.9945287,
+        "y": -0.10081894,
+        "z": 0.0273471549
+      },
+      "LeftHandPos": {
+        "x": -37.8433533,
+        "y": 2.34967136,
+        "z": -41.1514
+      },
+      "RightHandPos": {
+        "x": -38.01911,
+        "y": 2.21441174,
+        "z": -41.1406631
+      },
+      "LeftHandRelHead": {
+        "x": -0.197402954,
+        "y": -0.7794237,
+        "z": 0.520698547
+      },
+      "RightHandRelHead": {
+        "x": -0.373161316,
+        "y": -0.914683342,
+        "z": 0.5314369
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.206666678,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.50887632,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.216888428,
+      "HeadPos": {
+        "x": -37.64593,
+        "y": 3.12998772,
+        "z": -41.6717377
+      },
+      "LookDir": {
+        "x": 0.994219065,
+        "y": -0.102115959,
+        "z": 0.03318134
+      },
+      "LeftHandPos": {
+        "x": -37.84384,
+        "y": 2.35041618,
+        "z": -41.1510162
+      },
+      "RightHandPos": {
+        "x": -38.0188065,
+        "y": 2.21413612,
+        "z": -41.1404152
+      },
+      "LeftHandRelHead": {
+        "x": -0.197910309,
+        "y": -0.779571533,
+        "z": 0.520721436
+      },
+      "RightHandRelHead": {
+        "x": -0.3728752,
+        "y": -0.9158516,
+        "z": 0.5313225
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.509187,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.229125977,
+      "HeadPos": {
+        "x": -37.64636,
+        "y": 3.13005733,
+        "z": -41.67157
+      },
+      "LookDir": {
+        "x": 0.994219,
+        "y": -0.102115981,
+        "z": 0.03318116
+      },
+      "LeftHandPos": {
+        "x": -37.84427,
+        "y": 2.3504858,
+        "z": -41.15085
+      },
+      "RightHandPos": {
+        "x": -38.0192337,
+        "y": 2.21420574,
+        "z": -41.1402473
+      },
+      "LeftHandRelHead": {
+        "x": -0.197910309,
+        "y": -0.779571533,
+        "z": 0.520721436
+      },
+      "RightHandRelHead": {
+        "x": -0.3728752,
+        "y": -0.9158516,
+        "z": 0.5313225
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.50880456,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.244949341,
+      "HeadPos": {
+        "x": -37.64679,
+        "y": 3.12841988,
+        "z": -41.6714745
+      },
+      "LookDir": {
+        "x": 0.993948,
+        "y": -0.102039933,
+        "z": 0.0406874642
+      },
+      "LeftHandPos": {
+        "x": -37.8468323,
+        "y": 2.34793949,
+        "z": -41.1502533
+      },
+      "RightHandPos": {
+        "x": -38.0194473,
+        "y": 2.21208763,
+        "z": -41.1405563
+      },
+      "LeftHandRelHead": {
+        "x": -0.200042725,
+        "y": -0.7804804,
+        "z": 0.521221161
+      },
+      "RightHandRelHead": {
+        "x": -0.372657776,
+        "y": -0.916332245,
+        "z": 0.5309181
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.206666678,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.50784636,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.261428833,
+      "HeadPos": {
+        "x": -37.6523361,
+        "y": 3.1354723,
+        "z": -41.673584
+      },
+      "LookDir": {
+        "x": 0.9937026,
+        "y": -0.09744725,
+        "z": 0.0553097241
+      },
+      "LeftHandPos": {
+        "x": -37.85398,
+        "y": 2.35585785,
+        "z": -41.1536331
+      },
+      "RightHandPos": {
+        "x": -38.0209427,
+        "y": 2.215948,
+        "z": -41.1423874
+      },
+      "LeftHandRelHead": {
+        "x": -0.2016449,
+        "y": -0.779614449,
+        "z": 0.519950867
+      },
+      "RightHandRelHead": {
+        "x": -0.368606567,
+        "y": -0.9195242,
+        "z": 0.5311966
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.50504661,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.2805481,
+      "HeadPos": {
+        "x": -37.6566734,
+        "y": 3.13722229,
+        "z": -41.6783943
+      },
+      "LookDir": {
+        "x": 0.993596435,
+        "y": -0.09535753,
+        "z": 0.06060635
+      },
+      "LeftHandPos": {
+        "x": -37.8579941,
+        "y": 2.35823727,
+        "z": -41.15913
+      },
+      "RightHandPos": {
+        "x": -38.0223923,
+        "y": 2.21523952,
+        "z": -41.1461754
+      },
+      "LeftHandRelHead": {
+        "x": -0.201320648,
+        "y": -0.778985,
+        "z": 0.5192642
+      },
+      "RightHandRelHead": {
+        "x": -0.365718842,
+        "y": -0.921982765,
+        "z": 0.532218933
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.206666678,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.50166345,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.294372559,
+      "HeadPos": {
+        "x": -37.66003,
+        "y": 3.13818645,
+        "z": -41.6802673
+      },
+      "LookDir": {
+        "x": 0.993484259,
+        "y": -0.09091193,
+        "z": 0.06872629
+      },
+      "LeftHandPos": {
+        "x": -37.861393,
+        "y": 2.357871,
+        "z": -41.1623421
+      },
+      "RightHandPos": {
+        "x": -38.02278,
+        "y": 2.218009,
+        "z": -41.1472549
+      },
+      "LeftHandRelHead": {
+        "x": -0.20136261,
+        "y": -0.7803154,
+        "z": 0.517925262
+      },
+      "RightHandRelHead": {
+        "x": -0.362751,
+        "y": -0.92017746,
+        "z": 0.5330124
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.49887633,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.305679321,
+      "HeadPos": {
+        "x": -37.663002,
+        "y": 3.13443756,
+        "z": -41.6811752
+      },
+      "LookDir": {
+        "x": 0.9928482,
+        "y": -0.08724288,
+        "z": 0.0814917162
+      },
+      "LeftHandPos": {
+        "x": -37.8669243,
+        "y": 2.34773731,
+        "z": -41.1617165
+      },
+      "RightHandPos": {
+        "x": -38.0229034,
+        "y": 2.217867,
+        "z": -41.1475639
+      },
+      "LeftHandRelHead": {
+        "x": -0.203922272,
+        "y": -0.786700249,
+        "z": 0.5194588
+      },
+      "RightHandRelHead": {
+        "x": -0.359901428,
+        "y": -0.916570663,
+        "z": 0.5336113
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.49483085,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.3277893,
+      "HeadPos": {
+        "x": -37.662468,
+        "y": 3.12665176,
+        "z": -41.6779
+      },
+      "LookDir": {
+        "x": 0.9920757,
+        "y": -0.083789,
+        "z": 0.0936229751
+      },
+      "LeftHandPos": {
+        "x": -37.8653946,
+        "y": 2.33967781,
+        "z": -41.15952
+      },
+      "RightHandPos": {
+        "x": -38.02336,
+        "y": 2.214878,
+        "z": -41.1462631
+      },
+      "LeftHandRelHead": {
+        "x": -0.202926636,
+        "y": -0.786973953,
+        "z": 0.5183792
+      },
+      "RightHandRelHead": {
+        "x": -0.36089325,
+        "y": -0.9117737,
+        "z": 0.5316353
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.206666678,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.49262786,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.338226318,
+      "HeadPos": {
+        "x": -37.6621933,
+        "y": 3.12760162,
+        "z": -41.67707
+      },
+      "LookDir": {
+        "x": 0.991962969,
+        "y": -0.08313511,
+        "z": 0.09538398
+      },
+      "LeftHandPos": {
+        "x": -37.8649826,
+        "y": 2.34067822,
+        "z": -41.1588821
+      },
+      "RightHandPos": {
+        "x": -38.0232239,
+        "y": 2.216632,
+        "z": -41.1457634
+      },
+      "LeftHandRelHead": {
+        "x": -0.2027893,
+        "y": -0.7869234,
+        "z": 0.5181885
+      },
+      "RightHandRelHead": {
+        "x": -0.361030579,
+        "y": -0.910969734,
+        "z": 0.5313072
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.49318814,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.349395752,
+      "HeadPos": {
+        "x": -37.664566,
+        "y": 3.12749577,
+        "z": -41.6778831
+      },
+      "LookDir": {
+        "x": 0.9920283,
+        "y": -0.075458,
+        "z": 0.100925952
+      },
+      "LeftHandPos": {
+        "x": -37.8650131,
+        "y": 2.34053516,
+        "z": -41.15987
+      },
+      "RightHandPos": {
+        "x": -38.0230522,
+        "y": 2.216423,
+        "z": -41.1453476
+      },
+      "LeftHandRelHead": {
+        "x": -0.200447083,
+        "y": -0.7869606,
+        "z": 0.518013
+      },
+      "RightHandRelHead": {
+        "x": -0.358486176,
+        "y": -0.911072731,
+        "z": 0.532535553
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.49093723,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.4025879,
+      "HeadPos": {
+        "x": -37.6640625,
+        "y": 3.11122322,
+        "z": -41.6772537
+      },
+      "LookDir": {
+        "x": 0.992028058,
+        "y": -0.07545809,
+        "z": 0.100926794
+      },
+      "LeftHandPos": {
+        "x": -37.86451,
+        "y": 2.32426262,
+        "z": -41.15924
+      },
+      "RightHandPos": {
+        "x": -38.02255,
+        "y": 2.20015049,
+        "z": -41.14472
+      },
+      "LeftHandRelHead": {
+        "x": -0.200447083,
+        "y": -0.7869606,
+        "z": 0.518013
+      },
+      "RightHandRelHead": {
+        "x": -0.358486176,
+        "y": -0.911072731,
+        "z": 0.532535553
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.5166667,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48594284,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.4161377,
+      "HeadPos": {
+        "x": -37.6727,
+        "y": 3.12997341,
+        "z": -41.681488
+      },
+      "LookDir": {
+        "x": 0.9908325,
+        "y": -0.0552169047,
+        "z": 0.123295978
+      },
+      "LeftHandPos": {
+        "x": -37.8603134,
+        "y": 2.34499264,
+        "z": -41.168457
+      },
+      "RightHandPos": {
+        "x": -38.02149,
+        "y": 2.216279,
+        "z": -41.1448479
+      },
+      "LeftHandRelHead": {
+        "x": -0.187614441,
+        "y": -0.7849808,
+        "z": 0.513031
+      },
+      "RightHandRelHead": {
+        "x": -0.348789215,
+        "y": -0.9136944,
+        "z": 0.536640167
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.484205,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.4288025,
+      "HeadPos": {
+        "x": -37.67508,
+        "y": 3.12939548,
+        "z": -41.679924
+      },
+      "LookDir": {
+        "x": 0.990377963,
+        "y": -0.04699861,
+        "z": 0.130163372
+      },
+      "LeftHandPos": {
+        "x": -37.8580933,
+        "y": 2.34497547,
+        "z": -41.1679344
+      },
+      "RightHandPos": {
+        "x": -38.0200539,
+        "y": 2.21594238,
+        "z": -41.14331
+      },
+      "LeftHandRelHead": {
+        "x": -0.183013916,
+        "y": -0.78442,
+        "z": 0.5119896
+      },
+      "RightHandRelHead": {
+        "x": -0.344974518,
+        "y": -0.9134531,
+        "z": 0.536613464
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.481734,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.440307617,
+      "HeadPos": {
+        "x": -37.6738129,
+        "y": 3.12961864,
+        "z": -41.679348
+      },
+      "LookDir": {
+        "x": 0.9903779,
+        "y": -0.04699864,
+        "z": 0.130164027
+      },
+      "LeftHandPos": {
+        "x": -37.8568268,
+        "y": 2.34519863,
+        "z": -41.16736
+      },
+      "RightHandPos": {
+        "x": -38.01879,
+        "y": 2.21616554,
+        "z": -41.1427345
+      },
+      "LeftHandRelHead": {
+        "x": -0.183013916,
+        "y": -0.78442,
+        "z": 0.5119896
+      },
+      "RightHandRelHead": {
+        "x": -0.344978333,
+        "y": -0.9134531,
+        "z": 0.536613464
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48298764,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.450637817,
+      "HeadPos": {
+        "x": -37.6753235,
+        "y": 3.12936783,
+        "z": -41.6793175
+      },
+      "LookDir": {
+        "x": 0.9902523,
+        "y": -0.0443020836,
+        "z": 0.132051662
+      },
+      "LeftHandPos": {
+        "x": -37.85637,
+        "y": 2.3449192,
+        "z": -41.16731
+      },
+      "RightHandPos": {
+        "x": -38.0186,
+        "y": 2.216092,
+        "z": -41.1425
+      },
+      "LeftHandRelHead": {
+        "x": -0.181045532,
+        "y": -0.7844486,
+        "z": 0.512008667
+      },
+      "RightHandRelHead": {
+        "x": -0.343276978,
+        "y": -0.9132757,
+        "z": 0.536815643
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.481481,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.462478638,
+      "HeadPos": {
+        "x": -37.67495,
+        "y": 3.12898445,
+        "z": -41.6794739
+      },
+      "LookDir": {
+        "x": 0.990044236,
+        "y": -0.0404468477,
+        "z": 0.134821028
+      },
+      "LeftHandPos": {
+        "x": -37.8532867,
+        "y": 2.34445,
+        "z": -41.16663
+      },
+      "RightHandPos": {
+        "x": -38.0179977,
+        "y": 2.21585941,
+        "z": -41.14213
+      },
+      "LeftHandRelHead": {
+        "x": -0.1783371,
+        "y": -0.784534454,
+        "z": 0.5128441
+      },
+      "RightHandRelHead": {
+        "x": -0.3430481,
+        "y": -0.913125038,
+        "z": 0.5373421
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48170662,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.4734497,
+      "HeadPos": {
+        "x": -37.6748962,
+        "y": 3.12855434,
+        "z": -41.67941
+      },
+      "LookDir": {
+        "x": 0.989904642,
+        "y": -0.0379630178,
+        "z": 0.136557087
+      },
+      "LeftHandPos": {
+        "x": -37.8514481,
+        "y": 2.344099,
+        "z": -41.1655464
+      },
+      "RightHandPos": {
+        "x": -38.0179634,
+        "y": 2.21579933,
+        "z": -41.1417961
+      },
+      "LeftHandRelHead": {
+        "x": -0.176551819,
+        "y": -0.7844553,
+        "z": 0.5138626
+      },
+      "RightHandRelHead": {
+        "x": -0.343067169,
+        "y": -0.912755,
+        "z": 0.5376129
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48160958,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.4947052,
+      "HeadPos": {
+        "x": -37.67552,
+        "y": 3.12711525,
+        "z": -41.6799164
+      },
+      "LookDir": {
+        "x": 0.989609838,
+        "y": -0.03633886,
+        "z": 0.139109924
+      },
+      "LeftHandPos": {
+        "x": -37.8510132,
+        "y": 2.343462,
+        "z": -41.16516
+      },
+      "RightHandPos": {
+        "x": -38.0179253,
+        "y": 2.2136097,
+        "z": -41.1420746
+      },
+      "LeftHandRelHead": {
+        "x": -0.175491333,
+        "y": -0.783653259,
+        "z": 0.514755249
+      },
+      "RightHandRelHead": {
+        "x": -0.3424034,
+        "y": -0.913505554,
+        "z": 0.5378418
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.206666678,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48054576,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.5054016,
+      "HeadPos": {
+        "x": -37.6765747,
+        "y": 3.13065434,
+        "z": -41.68038
+      },
+      "LookDir": {
+        "x": 0.988935769,
+        "y": -0.0338513777,
+        "z": 0.144429579
+      },
+      "LeftHandPos": {
+        "x": -37.85445,
+        "y": 2.34559631,
+        "z": -41.1614723
+      },
+      "RightHandPos": {
+        "x": -38.01796,
+        "y": 2.21608257,
+        "z": -41.14235
+      },
+      "LeftHandRelHead": {
+        "x": -0.177875519,
+        "y": -0.785058,
+        "z": 0.518909454
+      },
+      "RightHandRelHead": {
+        "x": -0.3413849,
+        "y": -0.914571762,
+        "z": 0.538032532
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48076487,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.5157623,
+      "HeadPos": {
+        "x": -37.67672,
+        "y": 3.13099,
+        "z": -41.6808357
+      },
+      "LookDir": {
+        "x": 0.9883334,
+        "y": -0.0322674476,
+        "z": 0.148848981
+      },
+      "LeftHandPos": {
+        "x": -37.85367,
+        "y": 2.3464222,
+        "z": -41.1615219
+      },
+      "RightHandPos": {
+        "x": -38.0182266,
+        "y": 2.21634483,
+        "z": -41.1426735
+      },
+      "LeftHandRelHead": {
+        "x": -0.176948547,
+        "y": -0.784567833,
+        "z": 0.5193138
+      },
+      "RightHandRelHead": {
+        "x": -0.341506958,
+        "y": -0.9146452,
+        "z": 0.538162231
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.480753,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.5273895,
+      "HeadPos": {
+        "x": -37.67655,
+        "y": 3.131096,
+        "z": -41.68132
+      },
+      "LookDir": {
+        "x": 0.9876959,
+        "y": -0.0298208669,
+        "z": 0.153516635
+      },
+      "LeftHandPos": {
+        "x": -37.85269,
+        "y": 2.34709167,
+        "z": -41.16164
+      },
+      "RightHandPos": {
+        "x": -38.0183334,
+        "y": 2.21661758,
+        "z": -41.1432533
+      },
+      "LeftHandRelHead": {
+        "x": -0.176139832,
+        "y": -0.7840042,
+        "z": 0.51968
+      },
+      "RightHandRelHead": {
+        "x": -0.341781616,
+        "y": -0.9144783,
+        "z": 0.538066864
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.480958,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.5397339,
+      "HeadPos": {
+        "x": -37.67669,
+        "y": 3.13114452,
+        "z": -41.6816
+      },
+      "LookDir": {
+        "x": 0.98748523,
+        "y": -0.0287107639,
+        "z": 0.15507552
+      },
+      "LeftHandPos": {
+        "x": -37.8524933,
+        "y": 2.347435,
+        "z": -41.16181
+      },
+      "RightHandPos": {
+        "x": -38.01867,
+        "y": 2.21684361,
+        "z": -41.1436653
+      },
+      "LeftHandRelHead": {
+        "x": -0.175804138,
+        "y": -0.7837095,
+        "z": 0.519786835
+      },
+      "RightHandRelHead": {
+        "x": -0.34197998,
+        "y": -0.9143009,
+        "z": 0.53793335
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.480852,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.5496216,
+      "HeadPos": {
+        "x": -37.67688,
+        "y": 3.13090515,
+        "z": -41.6816139
+      },
+      "LookDir": {
+        "x": 0.987265468,
+        "y": -0.0271857269,
+        "z": 0.156741008
+      },
+      "LeftHandPos": {
+        "x": -37.8523178,
+        "y": 2.34723568,
+        "z": -41.1617355
+      },
+      "RightHandPos": {
+        "x": -38.0187759,
+        "y": 2.21694946,
+        "z": -41.14394
+      },
+      "LeftHandRelHead": {
+        "x": -0.175437927,
+        "y": -0.7836695,
+        "z": 0.5198784
+      },
+      "RightHandRelHead": {
+        "x": -0.341896057,
+        "y": -0.9139557,
+        "z": 0.53767395
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48059154,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.5610199,
+      "HeadPos": {
+        "x": -37.6770554,
+        "y": 3.13015842,
+        "z": -41.6812
+      },
+      "LookDir": {
+        "x": 0.986886263,
+        "y": -0.0244102627,
+        "z": 0.159561187
+      },
+      "LeftHandPos": {
+        "x": -37.8519669,
+        "y": 2.34666061,
+        "z": -41.1611366
+      },
+      "RightHandPos": {
+        "x": -38.0188522,
+        "y": 2.21708775,
+        "z": -41.1441727
+      },
+      "LeftHandRelHead": {
+        "x": -0.1749115,
+        "y": -0.7834978,
+        "z": 0.5200615
+      },
+      "RightHandRelHead": {
+        "x": -0.341796875,
+        "y": -0.9130707,
+        "z": 0.537025452
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48016357,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.571579,
+      "HeadPos": {
+        "x": -37.67724,
+        "y": 3.13010025,
+        "z": -41.6812973
+      },
+      "LookDir": {
+        "x": 0.98673135,
+        "y": -0.02383925,
+        "z": 0.16060172
+      },
+      "LeftHandPos": {
+        "x": -37.852005,
+        "y": 2.34657764,
+        "z": -41.1611137
+      },
+      "RightHandPos": {
+        "x": -38.0189438,
+        "y": 2.21718121,
+        "z": -41.1443329
+      },
+      "LeftHandRelHead": {
+        "x": -0.174766541,
+        "y": -0.7835226,
+        "z": 0.520183563
+      },
+      "RightHandRelHead": {
+        "x": -0.341705322,
+        "y": -0.912919044,
+        "z": 0.5369644
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.479974,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.5823822,
+      "HeadPos": {
+        "x": -37.67717,
+        "y": 3.13014221,
+        "z": -41.681385
+      },
+      "LookDir": {
+        "x": 0.985932231,
+        "y": -0.0238252655,
+        "z": 0.16543898
+      },
+      "LeftHandPos": {
+        "x": -37.85173,
+        "y": 2.34655857,
+        "z": -41.1610031
+      },
+      "RightHandPos": {
+        "x": -38.0190048,
+        "y": 2.217329,
+        "z": -41.1446457
+      },
+      "LeftHandRelHead": {
+        "x": -0.174560547,
+        "y": -0.783583641,
+        "z": 0.5203819
+      },
+      "RightHandRelHead": {
+        "x": -0.341835022,
+        "y": -0.9128132,
+        "z": 0.536739349
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48005486,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.5949402,
+      "HeadPos": {
+        "x": -37.6772652,
+        "y": 3.13081551,
+        "z": -41.6820564
+      },
+      "LookDir": {
+        "x": 0.9853855,
+        "y": -0.0238979124,
+        "z": 0.1686548
+      },
+      "LeftHandPos": {
+        "x": -37.85188,
+        "y": 2.34728622,
+        "z": -41.16158
+      },
+      "RightHandPos": {
+        "x": -38.0194244,
+        "y": 2.21773338,
+        "z": -41.1452141
+      },
+      "LeftHandRelHead": {
+        "x": -0.174613953,
+        "y": -0.7835293,
+        "z": 0.5204773
+      },
+      "RightHandRelHead": {
+        "x": -0.342159271,
+        "y": -0.9130821,
+        "z": 0.536842346
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48020935,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.6061554,
+      "HeadPos": {
+        "x": -37.6771927,
+        "y": 3.131339,
+        "z": -41.6827774
+      },
+      "LookDir": {
+        "x": 0.984675,
+        "y": -0.0234467424,
+        "z": 0.172816619
+      },
+      "LeftHandPos": {
+        "x": -37.85189,
+        "y": 2.34791,
+        "z": -41.1620064
+      },
+      "RightHandPos": {
+        "x": -38.0198135,
+        "y": 2.21808147,
+        "z": -41.14587
+      },
+      "LeftHandRelHead": {
+        "x": -0.174697876,
+        "y": -0.783429146,
+        "z": 0.520771
+      },
+      "RightHandRelHead": {
+        "x": -0.34262085,
+        "y": -0.9132576,
+        "z": 0.5369072
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48047233,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.616134644,
+      "HeadPos": {
+        "x": -37.677002,
+        "y": 3.13231754,
+        "z": -41.6839828
+      },
+      "LookDir": {
+        "x": 0.984217167,
+        "y": -0.0251296759,
+        "z": 0.175171956
+      },
+      "LeftHandPos": {
+        "x": -37.85212,
+        "y": 2.3486824,
+        "z": -41.16268
+      },
+      "RightHandPos": {
+        "x": -38.0203171,
+        "y": 2.21827221,
+        "z": -41.1463928
+      },
+      "LeftHandRelHead": {
+        "x": -0.1751175,
+        "y": -0.783635139,
+        "z": 0.52130127
+      },
+      "RightHandRelHead": {
+        "x": -0.343315125,
+        "y": -0.914045334,
+        "z": 0.53759
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48101258,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.6386566,
+      "HeadPos": {
+        "x": -37.6758156,
+        "y": 3.13188553,
+        "z": -41.68559
+      },
+      "LookDir": {
+        "x": 0.983975947,
+        "y": -0.0259823352,
+        "z": 0.176398426
+      },
+      "LeftHandPos": {
+        "x": -37.8517227,
+        "y": 2.34738255,
+        "z": -41.16372
+      },
+      "RightHandPos": {
+        "x": -38.02064,
+        "y": 2.21583557,
+        "z": -41.1462822
+      },
+      "LeftHandRelHead": {
+        "x": -0.175907135,
+        "y": -0.784503,
+        "z": 0.521869659
+      },
+      "RightHandRelHead": {
+        "x": -0.344825745,
+        "y": -0.916049957,
+        "z": 0.539306641
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.206666678,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48202062,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.6495209,
+      "HeadPos": {
+        "x": -37.67485,
+        "y": 3.13421535,
+        "z": -41.6849747
+      },
+      "LookDir": {
+        "x": 0.9837171,
+        "y": -0.0302898511,
+        "z": 0.177153036
+      },
+      "LeftHandPos": {
+        "x": -37.851387,
+        "y": 2.349265,
+        "z": -41.16346
+      },
+      "RightHandPos": {
+        "x": -38.020607,
+        "y": 2.21766281,
+        "z": -41.1457939
+      },
+      "LeftHandRelHead": {
+        "x": -0.17653656,
+        "y": -0.784950256,
+        "z": 0.5215149
+      },
+      "RightHandRelHead": {
+        "x": -0.345756531,
+        "y": -0.916552544,
+        "z": 0.539180756
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48370433,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.6612091,
+      "HeadPos": {
+        "x": -37.6736069,
+        "y": 3.13434124,
+        "z": -41.6843033
+      },
+      "LookDir": {
+        "x": 0.983712554,
+        "y": -0.0309037752,
+        "z": 0.177070975
+      },
+      "LeftHandPos": {
+        "x": -37.8506927,
+        "y": 2.349309,
+        "z": -41.1633759
+      },
+      "RightHandPos": {
+        "x": -38.0203362,
+        "y": 2.217431,
+        "z": -41.1454277
+      },
+      "LeftHandRelHead": {
+        "x": -0.177085876,
+        "y": -0.7850323,
+        "z": 0.5209274
+      },
+      "RightHandRelHead": {
+        "x": -0.346729279,
+        "y": -0.9169102,
+        "z": 0.5388756
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.4849,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.6722107,
+      "HeadPos": {
+        "x": -37.670578,
+        "y": 3.13448524,
+        "z": -41.6819229
+      },
+      "LookDir": {
+        "x": 0.9846077,
+        "y": -0.028381329,
+        "z": 0.172458917
+      },
+      "LeftHandPos": {
+        "x": -37.8437424,
+        "y": 2.35239029,
+        "z": -41.16455
+      },
+      "RightHandPos": {
+        "x": -38.02008,
+        "y": 2.216772,
+        "z": -41.144104
+      },
+      "LeftHandRelHead": {
+        "x": -0.173164368,
+        "y": -0.782094955,
+        "z": 0.517372131
+      },
+      "RightHandRelHead": {
+        "x": -0.349502563,
+        "y": -0.917713165,
+        "z": 0.5378189
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48774,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.6833801,
+      "HeadPos": {
+        "x": -37.6708832,
+        "y": 3.134554,
+        "z": -41.68238
+      },
+      "LookDir": {
+        "x": 0.9846309,
+        "y": -0.02791351,
+        "z": 0.1724029
+      },
+      "LeftHandPos": {
+        "x": -37.8437576,
+        "y": 2.35256958,
+        "z": -41.1652946
+      },
+      "RightHandPos": {
+        "x": -38.01999,
+        "y": 2.21676064,
+        "z": -41.14424
+      },
+      "LeftHandRelHead": {
+        "x": -0.172874451,
+        "y": -0.7819843,
+        "z": 0.517086
+      },
+      "RightHandRelHead": {
+        "x": -0.349105835,
+        "y": -0.9177933,
+        "z": 0.538139343
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.487487,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    },
+    {
+      "TimeOffset": 0.6951904,
+      "HeadPos": {
+        "x": -37.6733131,
+        "y": 3.1352644,
+        "z": -41.6846962
+      },
+      "LookDir": {
+        "x": 0.985649645,
+        "y": -0.0222689174,
+        "z": 0.167327657
+      },
+      "LeftHandPos": {
+        "x": -37.84356,
+        "y": 2.34975719,
+        "z": -41.16927
+      },
+      "RightHandPos": {
+        "x": -38.01999,
+        "y": 2.216281,
+        "z": -41.14388
+      },
+      "LeftHandRelHead": {
+        "x": -0.170246124,
+        "y": -0.7855072,
+        "z": 0.515426636
+      },
+      "RightHandRelHead": {
+        "x": -0.346675873,
+        "y": -0.918983459,
+        "z": 0.540817261
+      },
+      "Velocity": {
+        "x": 0.0,
+        "y": -0.103333339,
+        "z": 0.0
+      },
+      "NearestBranchName": "forest_node_4755",
+      "NearestBranchPos": {
+        "x": -40.95,
+        "y": 1.95,
+        "z": -41.6
+      },
+      "BranchDist": 3.48549962,
+      "TreeDist": 0.0,
+      "LeftTouchingWood": false,
+      "RightTouchingWood": false,
+      "LocomotionState": "Idle"
+    }
+  ]
+}

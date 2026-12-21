@@ -1,0 +1,218 @@
+[
+  {
+    "file": "Plugin.cs",
+    "line_start": 4913,
+    "line_end": 4917,
+    "function": "AutoBranch",
+    "category": "missing_airborne_recovery",
+    "description": "UpdateCommittedCatch is only entered when HasReleasedBranchCatch is true, which requires a planned catch collider and deadline > 0. After a release without a plan the player is airborne with no catch controller, rescue scan, or automatic wood recovery; control falls through to ground/wall probes.",
+    "fix_sketch": "Track an explicit airborne rescue window set by every release path; enter UpdateCommittedCatch whenever airborne, even with plannedBranchCatch.collider == null, and run the rescue scan unconditionally while that window is open."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 85,
+    "line_end": 86,
+    "function": "HasReleasedBranchCatch",
+    "category": "missing_airborne_recovery",
+    "description": "HasReleasedBranchCatch is defined as plannedBranchCatch.collider != null && branchCatchDeadline > 0, coupling entry into the catch controller to having a catch plan. A release with no plan or an expired/cleared deadline permanently disables airborne recovery.",
+    "fix_sketch": "Separate 'released and airborne' state from 'has a plan'. Add a releasedAt/airborneUntil timestamp and gate UpdateCommittedCatch on that instead of on plan existence."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 2642,
+    "line_end": 2646,
+    "function": "TryStartDirectBranchHit",
+    "category": "release_without_plan",
+    "description": "When the chain branch resolves to an underside-facing surface the method clears lockedBranchTarget, plannedBranchCatch and branchCatchCollider, yet still proceeds to start the direct hit at 2662-2676 with no catch plan.",
+    "fix_sketch": "Before starting the direct hit, if no plan remains, query FindLocalBranchCatch and arm a forward rescue target, or select a lower-speed transfer instead of a full-power direct hit."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 2584,
+    "line_end": 2592,
+    "function": "TryStartDirectBranchHit",
+    "category": "launch_overwrite",
+    "description": "Both branches of the TryDirectBranchLaunch if/else assign launch = ComputeFallbackBranchLaunch(...). The gaze/tangent launch from TryDirectBranchLaunch is discarded and the hard-coded upward-biased fallback is always used.",
+    "fix_sketch": "Remove the else assignment at 2589-2592; keep launch from TryDirectBranchLaunch on success and compute the fallback only in the failure branch."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 2719,
+    "line_end": 2726,
+    "function": "ExecuteDirectBranchHit",
+    "category": "launch_overwrite",
+    "description": "The else-if chain has both the failure and success branches assigning ComputeFallbackBranchLaunch, so a valid TryDirectBranchLaunch result is overwritten before it can drive the stroke or contactTravelIntent.",
+    "fix_sketch": "Change the final else to keep the out launch from TryDirectBranchLaunch; only call ComputeFallbackBranchLaunch when TryDirectBranchLaunch returns false."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 2364,
+    "line_end": 2365,
+    "function": "BeginBranchStroke",
+    "category": "plan_speed_mismatch",
+    "description": "TryPlanBranchCatch is solved with nativeLimit * 0.92 (nativeLimit = maxJumpSpeed * scale), while the stroke later floors hand speed at max(branchSpeed, 13.5) * scale, so the planned arrival point and flight time are computed for roughly half the actual launch speed.",
+    "fix_sketch": "Use the same effective stroke speed constant when solving the catch plan (pass the DistanceBoosted speed or the 13.5-14 * scale floor into TryPlanBranchCatch) and derive branchCatchDeadline from that flight."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 2990,
+    "line_end": 2991,
+    "function": "ExecuteBranchStroke",
+    "category": "plan_speed_mismatch",
+    "description": "The in-flight re-solve of branchLaunchDirection calls TryPlanBranchCatch with maxJumpSpeed * scale * 0.92, while the stroke velocity below is clamped to at least 13.5 * scale, so corrected arcs are computed at the wrong speed.",
+    "fix_sketch": "Pass the actual stroke speed scalar used at 3110-3114 into TryPlanBranchCatch and keep the solve and the physical push on one speed."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 3110,
+    "line_end": 3114,
+    "function": "ExecuteBranchStroke",
+    "category": "plan_speed_mismatch",
+    "description": "branchStrokeVelocity is floored at max(branchSpeed, 13.5) * scale after the plan was solved at 0.92 * maxJumpSpeed, bypassing the native speed cap on which the plan is based.",
+    "fix_sketch": "Either solve plans at this same launch speed or cap the stroke at the plan's speed; make one constant the source for both."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 579,
+    "line_end": 593,
+    "function": "TryApplyBranchContactAssist",
+    "category": "assist_consumed_before_gates",
+    "description": "enableBranchAssist is set to false as the first statement, before the active-button, latch, wall, kinematic and contact gates. ObserveContactResult calls this every frame, so any frame where the toggle is on but gates fail consumes the one-shot without firing.",
+    "fix_sketch": "Move enableBranchAssist = false to after the successful TryBranchAssistVelocity write, next to branchAssistLatch.Consume (line 655), or make the assist toggle sticky rather than one-shot."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 400,
+    "line_end": 400,
+    "function": "ObserveContactResult",
+    "category": "assist_consumed_before_gates",
+    "description": "ObserveContactResult calls TryApplyBranchContactAssist unconditionally every frame, so the one-shot flag is cleared on the first post-toggle frame regardless of whether assist conditions are met.",
+    "fix_sketch": "Keep the call, but ensure the consumed flag is only set inside the successful assist path; the latch already prevents repeat use without the flag being cleared pre-emptively."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 681,
+    "line_end": 681,
+    "function": "BeginAssistedBranchRelease",
+    "category": "assist_arc_discarded",
+    "description": "BeginAssistedBranchRelease overwrites branchLaunchDirection with gaze * min(max(branchSpeed,14)*scale, maxJumpSpeed*scale), ignoring the assistDirection/arcLaunch solved by TryBallisticBranchLaunch at 628-636.",
+    "fix_sketch": "Store the solved assist plan's launch vector on the plan and use it for branchLaunchDirection; pass the actual effective speed rather than re-deriving a capped gaze vector."
+  },
+  {
+    "file": "ContactStroke.cs",
+    "line_start": 544,
+    "line_end": 546,
+    "function": "IsCurrentBranchGaze",
+    "category": "gaze_cancel_hard_threshold",
+    "description": "IsCurrentBranchGaze requires dot(planned, current) >= 0.999, about a 2.56 degree cone. Any small steering motion by AIBranchBot during the push window fails this test.",
+    "fix_sketch": "Widen the working threshold to ~0.94 and require a separate, larger sustained misalignment (e.g. < 0.88 for > 0.08 s) before canceling an in-progress stroke."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 2938,
+    "line_end": 2947,
+    "function": "ExecuteBranchStroke",
+    "category": "gaze_cancel_hard_threshold",
+    "description": "When the current gaze is not within 0.999 dot of branchPushGaze, the stroke clears isBranchSwinging, zeroes velocity/intent, releases both hands and returns without transferring launch velocity.",
+    "fix_sketch": "Replace the one-frame cancel with a sustained-deviation timer and release only after plan retargeting; never drop a confirmed support hand until a replacement plan exists."
+  },
+  {
+    "file": "AIBranchBot.cs",
+    "line_start": 277,
+    "line_end": 280,
+    "function": "Tick",
+    "category": "steering_vs_stroke",
+    "description": "AIBranchBot continuously smooth-damps yaw and pitch at up to 240-340 deg/s, including while hands are on wood and a stroke is in its push window. It can rotate the gaze past the 2.56 degree stroke tolerance.",
+    "fix_sketch": "Lock aim while a swing/release/catch is active (expose a lock flag from HarmonyPatches) and queue the next target until support is re-established."
+  },
+  {
+    "file": "AIBranchBot.cs",
+    "line_start": 205,
+    "line_end": 210,
+    "function": "Tick",
+    "category": "scout_state_reset",
+    "description": "needNewTarget refreshes CurrentTarget every 0.95 s and always sets nextScoutTarget = Vector3.zero, wiping the pre-scouted next branch mid-flight and toggling scoutingAhead off while the bot still needs it.",
+    "fix_sketch": "Reset nextScoutTarget only when CurrentTarget changes, and immediately recompute nextScoutTarget after any true target change."
+  },
+  {
+    "file": "AIBranchBot.cs",
+    "line_start": 143,
+    "line_end": 147,
+    "function": "Tick",
+    "category": "steering_vs_stroke",
+    "description": "On every new wood hit the bot promotes nextScoutTarget to CurrentTarget and clears nextScoutTarget, causing an immediate aim change right as support contact and stroke planning begin.",
+    "fix_sketch": "Defer the promotion until the current stroke/release completes, or keep the committed target while a stroke is winding."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 3368,
+    "line_end": 3379,
+    "function": "UpdateCommittedCatch",
+    "category": "catch_expiry_disables_recovery",
+    "description": "When branchCatchDeadline or the acquisition window expires, target, plan, collider and deadline are all cleared and NoteMovementCatchMiss is recorded. With deadline zero HasReleasedBranchCatch becomes false and UpdateCommittedCatch stops being called, so the rescue scan and automatic wood contact never get another chance.",
+    "fix_sketch": "On expiry keep an airborne rescue window and run the rescue scan/automatic wood branches before returning; only clear the committed target after a replacement target is found or the player lands."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 3277,
+    "line_end": 3300,
+    "function": "TryCatchCommittedBranch",
+    "category": "catch_validation_brittle",
+    "description": "Re-projecting the node against the collider must land within 0.1 * scale of plan.point and an existing hand on the same collider must be within 0.3 * scale of the plan point, otherwise the catch is rejected and the palm is released. Curved limbs and single-collider trees easily exceed these margins.",
+    "fix_sketch": "Store the resolved point/normal at plan time and accept reprojection within ~0.35 * scale; allow same-collider catch with a wider hand-point tolerance (~0.45 * scale)."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 3048,
+    "line_end": 3082,
+    "function": "ExecuteBranchStroke",
+    "category": "release_without_plan",
+    "description": "When velocity is not ready and the arm is pull-complete, stalled > 0.14 s, elapsed > 0.24 s, or rear/under hold, the stroke clears lockedBranchTarget, targetedNextBranch and plannedBranchCatch then releases both hands with no catch plan and no airborne deadline.",
+    "fix_sketch": "Before clearing the plan, attempt FindLocalBranchCatch or a lower target and arm the airborne rescue window; never zero plannedBranchCatch on a release while no wood support is held."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 2820,
+    "line_end": 2840,
+    "function": "ExecuteDirectBranchHit",
+    "category": "release_without_plan",
+    "description": "On a blocked or timed-out direct hit the code sets branchCatchDeadline only if plannedBranchCatch.collider != null, then releases the palm and returns. With no plan, the subsequent 0.30 s follow-through clears directBranchHit and drops into the ground/wall fallback.",
+    "fix_sketch": "Set branchCatchDeadline unconditionally on release and assign a rescue target via FindLocalBranchCatch when plannedBranchCatch is empty."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 741,
+    "line_end": 774,
+    "function": "RecoverIdleBranchSupport",
+    "category": "premature_support_release",
+    "description": "Idle branch support is withdrawn after BranchIdleExpired (0.65 s) or ShouldReleaseRearOrUnderBranchHold, which returns true unconditionally at 0.24 s hold and requires 0.04 * scale forward rig progress along gaze to reset. BeginBranchStroke calls this at line 2218 before planning, so stationary planning time can trigger release of both hands.",
+    "fix_sketch": "Do not release while a plan retry is pending or a target is locked with a valid plan; raise or remove the unconditional 0.24 s hold cap and base staleness on lack of new contact/plan rather than short elapsed time."
+  },
+  {
+    "file": "ContactStroke.cs",
+    "line_start": 451,
+    "line_end": 468,
+    "function": "ShouldReleaseRearOrUnderBranchHold",
+    "category": "premature_support_release",
+    "description": "Returns true for any hold lasting >= 0.24 s regardless of pose or whether the player is actively planning/launching, forcing withdrawal of otherwise stable support.",
+    "fix_sketch": "Remove the unconditional holdElapsed >= 0.24f case or raise it substantially (e.g. 0.9 s) and keep only the behind-back and underside triggers with hysteresis."
+  },
+  {
+    "file": "ContactLocomotion.cs",
+    "line_start": 2581,
+    "line_end": 2582,
+    "function": "TryStartDirectBranchHit",
+    "category": "speed_cap_bypass",
+    "description": "The direct hit explicitly bypasses the 6.5 m/s nativeJumpSpeed cap by flooring speed at max(branchSpeed, 13.5..14) * scale, while the chain catch plan at 2596-2610 is solved with the lower native limit, making planned flight underestimate the actual launch.",
+    "fix_sketch": "Solve the chain plan using the same final launch speed scalar after the floor is applied, or remove the bypass and let the native cap drive both the hit and the plan."
+  },
+  {
+    "file": "AutoBranchModule.cs",
+    "line_start": 431,
+    "line_end": 841,
+    "function": "ExecuteBranchKinematics",
+    "category": "dead_code",
+    "description": "AutoBranchModule.cs contains ExecuteBranchKinematics at lines 431 and 841 but has no external callers; grep across ClassLibrary6/*.cs finds only self-references plus a comment in AutoGroundModule.cs:106. All live branching goes through Plugin.AutoBranch and ContactLocomotion.",
+    "fix_sketch": "Remove or quarantine the dead module, or explicitly wire it if intended; stop audit comments from implying it is live."
+  }
+]

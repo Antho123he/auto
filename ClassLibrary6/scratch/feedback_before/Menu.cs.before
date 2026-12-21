@@ -1,0 +1,42 @@
+using System;
+using GorillaLocomotion;
+using HarmonyLib;
+using UnityEngine;
+
+namespace StupidTemplate.Patches;
+
+public class Menu
+{
+	private static Harmony? harmony;
+
+	public static void ApplyHarmonyPatches()
+	{
+		if (harmony != null) return;
+		harmony = new Harmony("com.Tracker.fys.contact-strokes");
+		harmony.Patch(AccessTools.Method(typeof(GTPlayer), "LateUpdate"),
+			prefix: new HarmonyMethod(typeof(Menu), nameof(BeforeLocomotion)));
+	}
+
+	public static void RemoveHarmonyPatches()
+	{
+		harmony?.UnpatchSelf();
+		harmony = null;
+	}
+
+	private static void BeforeLocomotion(GTPlayer __instance)
+	{
+		if (__instance != GTPlayer.Instance) return;
+		try
+		{
+			HarmonyPatches.AutoBranch();
+		}
+		catch (Exception error)
+		{
+			// Don't silently leave a stale planted hand after an error.
+			HarmonyPatches.isBranchSwinging = false;
+			HarmonyPatches.ResetContactStrokes();
+			HarmonyPatches.handSmoothingInitialized = false;
+			Debug.LogException(error);
+		}
+	}
+}

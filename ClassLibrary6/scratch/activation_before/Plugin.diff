@@ -1,0 +1,53 @@
+--- ClassLibrary6/scratch/activation_before/Plugin.cs.before	2026-10-12 11:28:58.585046700 -0400
++++ ClassLibrary6/Plugin.cs	2026-10-12 11:35:03.342232100 -0400
+@@ -3522,6 +3522,11 @@
+ 	public static Vector3 GetGazeTargetedBranch(Vector3 headPos, Vector3 fwd, float scale, Vector3 excludeBranchPos = default(Vector3))
+ 	{
+ 		EnsureBranchesLoaded();
++		// An actual headset-ray bark hit outranks approximate route offsets.
++		if (Physics.Raycast(headPos, fwd.normalized, out var gazeHit, 9.5f * scale, ContactMask, QueryTriggerInteraction.Ignore)
++			&& IsBranchSurface(gazeHit.collider, gazeHit.point, scale)
++			&& ContactStroke.IsBranchTargetCandidate(headPos, gazeHit.point, excludeBranchPos, fwd, scale))
++			return gazeHit.point;
+ 		if (allBranches == null || allBranches.Count == 0)
+ 		{
+ 			return Vector3.zero;
+@@ -3886,8 +3891,12 @@
+ 			{
+ 				// Always replace an unsafe command. Returning here left the previous
+ 				// controller/XR pose active, which could itself be a reversed planted reset.
+-				finalPos = ContactStroke.SafeRelease(resolved, normal, transform.position, num2, RecoveryClearance(num));
+-				contactMotionNotice = "Unsafe reverse/outward contact stroke refused";
++				Vector3 hold = ContactStroke.HoldContactTarget(resolved, normal, PalmRadius(num), num);
++				bool retainBranch = nativeHand.isColliding && IsBranchSurface(nativeHand.lastHitInfo.collider, nativeHand.lastHitInfo.point, num)
++					&& Vector3.Distance(transform.position, hold) <= num2;
++				finalPos = retainBranch ? hold : ContactStroke.SafeRelease(resolved, normal, transform.position, num2, RecoveryClearance(num));
++				if (retainBranch) placementIntent = Vector3.zero;
++				contactMotionNotice = retainBranch ? "Unsafe branch command refused: retaining support" : "Unsafe reverse/outward contact stroke refused";
+ 			}
+ 		}
+ 		Quaternion finalRot = Quaternion.Slerp(currentRot, worldRot, Mathf.Clamp01(Time.deltaTime * 20f));
+@@ -3975,9 +3984,11 @@
+ 			bool useRightHand = true;
+ 			bool isOverhead = false;
+ 			bool flag2 = enableBranches && !isBranchSwinging && CheckPhysicalBranchContact(transform, out branchContact, out branchNormal, out useRightHand, out isOverhead);
++			if (enableBranches && !flag2 && !isBranchSwinging && lockedBranchTarget == Vector3.zero
++				&& TryAcquireStandingBranch(transform, forward, scale)) return;
+ 			if (flag2)
+ 			{
+-				targetedNextBranch = GetGazeTargetedBranch(branchContact, forward, scale, branchContact);
++				targetedNextBranch = GetGazeTargetedBranch(position, forward, scale, branchContact);
+ 			}
+ 			Vector3 startPos = ((flag2 && branchContact != Vector3.zero) ? branchContact : (position - up * (0.28f * scale)));
+ 			Vector3 currentBranch = ((flag2 && branchContact != Vector3.zero) ? branchContact : lastSwungTarget);
+@@ -3998,8 +4009,8 @@
+ 				if (flag2)
+ 				{
+ 					Vector3 excludeBranchPos = branchContact != Vector3.zero ? branchContact : lastSwungTarget;
+-					targetedNextBranch = GetGazeTargetedBranch(branchContact, forward, scale, excludeBranchPos);
+-					if (branchVaultCooldown <= 0f && !isBranchSwinging)
++					targetedNextBranch = GetGazeTargetedBranch(position, forward, scale, excludeBranchPos);
++					if (!isBranchSwinging)
+ 						BeginBranchStroke(branchContact, branchNormal, useRightHand, forward, scale);
+ 				}
+ 				if (isBranchSwinging)

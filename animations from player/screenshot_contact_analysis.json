@@ -1,0 +1,674 @@
+[
+  {
+    "screenshot": "Screenshot 2026-09-05 153740.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.199,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.622,
+      "y": -0.275,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 153755.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.233,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.622,
+      "y": -0.003,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 153801.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.33,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.62,
+      "y": 0.155,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 153810.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": 0.16,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.62,
+      "y": -0.223,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 153816.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": 0.011,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.622,
+      "y": -0.02,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 153821.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.166,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.622,
+      "y": -0.503,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 153900.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.232,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.607,
+      "y": -0.25,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 153951.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.279,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.618,
+      "y": -0.372,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154000.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.622,
+      "y": -0.347,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.622,
+      "y": 0.19,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154017.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.327,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.618,
+      "y": -0.067,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154024.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.623,
+      "y": 0.233,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.623,
+      "y": -0.296,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154040.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.483,
+      "y": 0.296,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.483,
+      "y": -0.638,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154043.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.623,
+      "y": -0.212,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.623,
+      "y": -0.154,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154050.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.125,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.621,
+      "y": -0.321,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154056.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.403,
+      "y": -0.58,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.398,
+      "y": 0.393,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154110.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.61,
+      "y": -0.475,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.61,
+      "y": 0.078,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154120.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.348,
+      "y": -0.516,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.342,
+      "y": -0.392,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154134.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.487,
+      "y": 0.284,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.483,
+      "y": 0.049,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154139.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.519,
+      "y": -0.423,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.519,
+      "y": 0.286,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154142.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.586,
+      "y": -0.251,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.586,
+      "y": -0.239,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154151.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.623,
+      "y": 0.278,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.623,
+      "y": -0.235,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154203.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.447,
+      "y": -0.201,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.447,
+      "y": 0.291,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154209.png",
+    "color": "pink",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.585,
+      "y": -0.721,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.577,
+      "y": -0.329,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 154222.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.383,
+      "y": -0.036,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.374,
+      "y": 0.027,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155145.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.342,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.624,
+      "y": -0.044,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155155.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.624,
+      "y": -0.117,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.624,
+      "y": -0.147,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155200.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": 0.294,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.622,
+      "y": 0.132,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155207.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.624,
+      "y": 0.027,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.624,
+      "y": 0.055,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155711.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.5,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.623,
+      "y": -0.217,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155721.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.334,
+      "y": -0.162,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.333,
+      "y": 0.37,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155727.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.031,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.624,
+      "y": -0.327,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155731.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.206,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.624,
+      "y": -0.029,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155746.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.522,
+      "y": -0.168,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.522,
+      "y": -0.472,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155752.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.624,
+      "y": -0.511,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.624,
+      "y": 0.095,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155759.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.624,
+      "y": -0.278,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.624,
+      "y": -0.124,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155812.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": 0.216,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.624,
+      "y": 0.178,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155841.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.338,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.624,
+      "y": -0.494,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155845.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.624,
+      "y": 0.176,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.624,
+      "y": 0.189,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155852.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": 0.0,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.624,
+      "y": -0.003,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155938.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.071,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.625,
+      "y": 0.051,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155952.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.018,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.622,
+      "y": -0.058,
+      "z": 0.25
+    }
+  },
+  {
+    "screenshot": "Screenshot 2026-09-05 155959.png",
+    "color": "red",
+    "contact_type": "overhead_climb",
+    "dominant_arm": "left",
+    "rel_L": {
+      "x": -0.625,
+      "y": -0.223,
+      "z": 0.25
+    },
+    "rel_R": {
+      "x": 0.625,
+      "y": 0.0,
+      "z": 0.25
+    }
+  }
+]

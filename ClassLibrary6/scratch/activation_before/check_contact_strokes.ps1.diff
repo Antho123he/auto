@@ -1,0 +1,112 @@
+--- ClassLibrary6/scratch/activation_before/check_contact_strokes.ps1.before	2026-10-12 11:28:58.629845300 -0400
++++ ClassLibrary6/check_contact_strokes.ps1	2026-10-12 11:38:53.612322600 -0400
+@@ -83,7 +83,7 @@
+ Assert ((Calls $type 'AutoBranch') -match 'IsOpposingWallPair') 'double-wall selection verifies opposing planes'
+ Assert ((Calls $type 'BeginBranchStroke') -match 'ShouldDropToBranch' -and (Calls $type 'BeginBranchStroke') -match 'IsCatchWindow' -and (Calls $type 'BeginBranchStroke') -match 'IsFlightCorridorClear') 'downward release requires a sampled lower surface and swept falling catch corridor'
+ Assert ((Calls $type 'BeginBranchStroke') -match 'TryPlanBranchCatch' -and (Calls $type 'TryPlanBranchCatch') -match 'TryTransferAtTime' -and (Calls $type 'TryPlanBranchCatch') -match 'CatchApproach') 'branch hit-off plans a near-side catch within the real hand envelope'
+-Assert ((Calls $type 'ExecuteBranchStroke') -match 'PredictPosition' -and (Calls $type 'ExecuteBranchStroke') -match 'ShouldReleaseBranch' -and (Calls $type 'ExecuteBranchStroke') -match 'TryCatchCommittedBranch') 'branch release uses observed displacement and delays second contact until release'
++Assert ((Calls $type 'ExecuteBranchStroke') -match 'IsCatchTimingWindow' -and (Calls $type 'ExecuteBranchStroke') -match 'ShouldReleaseBranch' -and (Calls $type 'ExecuteBranchStroke') -match 'TryCatchCommittedBranch') 'branch release uses observed displacement and delays second contact until release'
+ Assert ((Calls $menu 'BeforeHandIteration') -match 'ApplySolverHandCommand' -and (Calls $menu 'AfterLocomotion') -match 'ObserveContactResult') 'solver consumption replays world targets and records actual rig travel'
+ Assert ((Calls $type 'BuildGroundStrokePose') -match 'GroundPushTarget' -and (Calls $type 'BuildGroundStrokePose') -match 'SafeRelease') 'ground pushes start from native palm and release before resetting'
+ Assert ((Calls $type 'ApplySolverHandCommand') -match 'ClampReach' -and (Calls $type 'ApplySolverHandCommand') -match 'ReachLimitedStroke' -and (Calls $type 'ApplySolverHandCommand') -match 'IsSafeContactTarget') 'consumption-time targets preserve stroke direction at native reach and recheck safety'
+@@ -110,7 +110,7 @@
+ Assert ((Calls $type 'AutoBranch') -match 'ContinueBranchWrap' -and (Calls $type 'BeginBranchStroke') -match 'TryBeginBranchWrap') 'active controller owns underside-to-top reach before ordinary transfer planning'
+ Assert ((Calls $type 'ContinueBranchWrap') -match 'IsTopBranchContact' -and (Calls $type 'ContinueBranchWrap') -match 'StartBranchTopPull' -and (Calls $type 'ContinueBranchWrap') -match 'IsPalmPathClear') 'top pull requires real top collision and collision-checked waypoints'
+ Assert ((Calls $type 'BuildWallStrokePose') -match 'ReachLimitedStroke' -and (Calls $type 'ExecuteBranchStroke') -match 'ReachLimitedStroke') 'wall and branch counter-motion shortens without radial dragging at reach edge'
+-Assert ((Calls $type 'TryPlanBranchCatch') -match 'IsGazeAligned' -and (Calls $type 'RefreshBranchIntent') -match 'TryPlanBranchCatch') 'contacted branch launch updates toward gaze and rejects sideways plans'
++Assert ((Calls $type 'TryPlanBranchCatch') -match 'IsDirectedDeparture' -and (Calls $type 'RefreshBranchIntent') -match 'TryPlanBranchCatch') 'contacted branch launch updates toward gaze and rejects sideways plans'
+ $contactSource = Get-Content (Join-Path $PSScriptRoot 'ContactLocomotion.cs') -Raw
+ Assert ($contactSource -notmatch '\bhand\.(hitInfo|hitPoint)\b') 'contact feedback reads lastHitInfo written by the installed native solver'
+ Assert ($contactSource -match 'if \(confirmed\) branchPushElapsed \+= dt' -and $contactSource -match 'if \(colliding\) wallPushElapsed \+= dt') 'stroke clocks advance only on confirmed useful contact'
+@@ -343,7 +343,7 @@
+ Assert ((Calls $type 'IsFlightCorridorClear') -match 'SphereCast' -and (Calls $type 'IsFlightCorridorClear') -match 'CheckSphere') 'all terrain/wood obstructions and overlapping endpoints participate in corridor checks'
+ Assert ((Calls $type 'TryCatchCommittedBranch') -match 'IsPalmPathClear' -and (Calls $type 'TryCatchCommittedBranch') -match 'SphereCast') 'free catching palm stages through clear space before a collider-confirmed plant'
+ Assert ((Calls $type 'RunWallContactStroke') -match 'ShouldRecoverWall') 'wall reach exhaustion/stalls force a confirmed-support recovery'
+-Assert ((Calls $type 'ExecuteBranchStroke') -match 'IsCatchWindow' -and (Calls $type 'ExecuteBranchStroke') -match 'IsFlightCorridorClear') 'actual release checks sampled surface-side arrival and obstruction, not node distance alone'
++Assert ((Calls $type 'ExecuteBranchStroke') -match 'IsCatchTimingWindow' -and (Calls $type 'ExecuteBranchStroke') -match 'IsFlightCorridorClear') 'actual release checks sampled surface-side arrival and obstruction, not node distance alone'
+ Assert ((Calls $type 'SetHandPlacement') -match 'ReachLimitedStroke') 'first placement preserves contact direction before final safety instead of radial reach correction'
+ Assert ((Calls $type 'ExecuteBranchStroke') -match 'PrepareBranchCatchHand' -and (Calls $type 'PrepareBranchCatchHand') -match 'IsPalmPathClear') 'free hand prepositions in collision-clear space during the push without adding a second anchor'
+ Assert ((Calls $type 'SetHandPlacement') -match 'HoldContactTarget' -and (Calls $type 'ApplySolverHandCommand') -match 'ContactCompression') 'idle support cast tolerance is wired through initial and consumption-time placement'
+@@ -394,6 +394,68 @@
+ $launch = [UnityEngine.Vector3]::new(0,0,0)
+ Assert (![StupidTemplate.Patches.ContactStroke]::TryTransferAtTime($origin,[UnityEngine.Vector3]::new(0,1,2),$gravity,0,20,$up,[ref]$launch)) 'zero flight time cannot produce invalid launch intent'
+ Assert (![StupidTemplate.Patches.ContactStroke]::TryTransferAtTime($origin,[UnityEngine.Vector3]::new(0,1,2),$gravity,0.42,7,[UnityEngine.Vector3]::new(0,-1,0),[ref]$launch)) 'upward transfer cannot push through an underside'
++# Activation is a native-contact acquisition, not a first-frame launch.
++Assert ((Calls $type 'BeginHandCommandFrame') -match 'ResetContactStrokes') 'activation edge resets stale launch and departure state'
++Assert ((Calls $type 'AutoBranch') -match 'TryAcquireStandingBranch') 'standing on a branch has a support-first acquisition path'
++Assert ((Calls $type 'TryAcquireStandingBranch') -match 'TryPlaceBranchAcquisition' -and (Calls $type 'TryAcquireStandingBranch') -notmatch 'BeginBranchStroke') 'under-head mesh probe cannot fabricate a native hit-off'
++Assert ((Calls $type 'BeginBranchStroke') -match 'SettleBranchSupport') 'every ordinary branch launch waits for settled support'
++Assert ((Calls $type 'TryPlaceBranchAcquisition') -match 'SphereCast' -and (Calls $type 'TryPlaceBranchAcquisition') -match 'AcquisitionTarget') 'first-contact step is stopped at actual sphere hit with bounded compression'
++Assert ((Calls $type 'ObserveContactResult') -match 'get_linearVelocity') 'flight feedback reads native outgoing rigidbody velocity, not prefix-only head travel'
++Assert ((Calls $type 'ExecuteBranchStroke') -match 'NativeBranchLaunchGain' -and (Calls $type 'ExecuteBranchStroke') -match 'BranchStrokeVelocity') 'real hand strokes account for native gain and ramp rather than instant full launch'
++Assert ((Calls $type 'GetGazeTargetedBranch') -match 'Physics::Raycast' -and (Calls $type 'GetGazeTargetedBranch') -match 'IsBranchSurface') 'actual gaze-hit bark takes priority over approximate offsets'
++Assert ((Calls $type 'BeginBranchStroke') -notmatch 'StartBranchTopPull') 'failed ordinary route cannot fall back to an untargeted top shove'
++Assert ((Calls $type 'ApplySolverHandCommand') -match 'HoldContactTarget') 'unsafe consumption-time branch command retains reachable support instead of dropping it'
++Assert ((Calls $type 'ExecuteBranchStroke') -match 'IsDirectedDeparture') 'timed release rejects a sideways or backward outgoing trajectory'
++$releaseOperands = (($type.Methods | Where-Object Name -eq 'ExecuteBranchStroke').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++Assert ($releaseOperands -match '::observedDepartureVelocity' -and $releaseOperands -match '::wasColliding') 'release uses measured departure sample and waits for collision-clear feedback'
++Assert ((Calls $type 'CheckPhysicalBranchContact') -notmatch 'Time::get_time') 'aborted push cannot blacklist the only native support by elapsed time'
++$settlingInstructions = @((($type.Methods | Where-Object Name -eq 'BeginBranchStroke').Body.Instructions) | Where-Object { $_.OpCode.Name -match '^call' })
++$settleIndex = -1; $planIndex = -1
++for ($i=0; $i -lt $settlingInstructions.Count; $i++) {
++    if ($settlingInstructions[$i].Operand.ToString() -match '::SettleBranchSupport') { $settleIndex=$i }
++    if ($planIndex -lt 0 -and $settlingInstructions[$i].Operand.ToString() -match '::TryPlanBranchCatch') { $planIndex=$i }
++}
++Assert ($settleIndex -ge 0 -and $planIndex -gt $settleIndex) 'settling gate precedes any launch planning in the compiled entrypoint'
++foreach ($hz in @(72,90,120)) {
++    [single]$dt = 1.0/$hz
++    Assert (![StupidTemplate.Patches.ContactStroke]::IsSupportSettled($true,$false,1)) 'fresh contact never bypasses native previous-contact confirmation'
++    Assert (![StupidTemplate.Patches.ContactStroke]::IsSupportSettled($false,$true,1)) 'lost support cannot count as settled'
++    Assert (![StupidTemplate.Patches.ContactStroke]::IsSupportSettled($true,$true,$dt)) 'first activation frame cannot command a full hit-off'
++    Assert ([StupidTemplate.Patches.ContactStroke]::IsSupportSettled($true,$true,0.05)) 'settled support can progress without a long animation delay'
++    foreach ($scale in @(0.5,1,2)) {
++        $start = [UnityEngine.Vector3]::new(0,0,0)
++        $goal = [UnityEngine.Vector3]::new(0,-1,0)*$scale
++        [single]$compression = [StupidTemplate.Patches.ContactStroke]::ContactCompression(0.03*$scale,$scale)
++        $plant = [StupidTemplate.Patches.ContactStroke]::AcquisitionTarget($start,$goal,6*$scale,$dt,0.01*$scale,$compression)
++        Assert ($plant.magnitude -le (0.01*$scale+$compression+0.000001)) 'activation cannot overshoot the sphere hit by an entire palm radius'
++        Assert ($plant.y -lt 0 -and [Math]::Abs($plant.x)+[Math]::Abs($plant.z) -lt 0.00001) 'acquisition follows the actual surface approach without side kick'
++        $free = [StupidTemplate.Patches.ContactStroke]::AcquisitionTarget($start,$goal,6*$scale,$dt,-1,$compression)
++        Assert ([Math]::Abs($free.magnitude-6*$scale*$dt) -lt 0.00001) 'free acquisition uses bounded frame-rate-scaled hand speed'
++        $desired = [UnityEngine.Vector3]::new(0,4,3)*$scale
++        $previous = $start
++        for ($i=1; $i -le [Math]::Ceiling(0.2*$hz); $i++) {
++            $stroke = [StupidTemplate.Patches.ContactStroke]::BranchStrokeVelocity($desired,$previous,1.25,($i*$dt),$scale,$dt)
++            Assert (($stroke-$previous).magnitude -le 45*$scale*$dt+0.00001) 'stroke acceleration is bounded at headset refresh rate'
++            Assert ([UnityEngine.Vector3]::Cross($stroke,$desired).magnitude -lt 0.00001) 'ramped activation stroke preserves target direction'
++            Assert ($stroke.magnitude -le $desired.magnitude/1.25+0.00001) 'hand motion compensates native multiplier instead of overdriving launch'
++            $previous = $stroke
++        }
++        Assert (($previous-$desired/1.25).magnitude -lt 0.001) 'ramped stroke converges to gain-compensated target'
++    }
++}
++$zero = [UnityEngine.Vector3]::new(0,0,0)
++$motion = [UnityEngine.Vector3]::new(0,3,4)
++$target = [StupidTemplate.Patches.ContactStroke]::PredictPosition($zero,$motion,$gravity,0.5)-$up*0.3
++Assert ([StupidTemplate.Patches.ContactStroke]::IsCatchTimingWindow($zero,$motion,$gravity,$target,$up,0.95,0.03,0.5,0.06)) 'representative directed arc leaves a multi-frame catch window'
++Assert (![StupidTemplate.Patches.ContactStroke]::IsCatchTimingWindow($zero,$motion,$gravity,$target,$up,0.95,0.03,0.15,0.06)) 'early trajectory is not mistaken for destination arrival'
++Assert (![StupidTemplate.Patches.ContactStroke]::IsCatchTimingWindow($zero,$motion,$gravity,$target,$up,0.95,0.03,0.95,0.06)) 'late passed destination does not license release'
++$fast = [UnityEngine.Vector3]::new(0,0,30)
++$blinkTarget = [UnityEngine.Vector3]::new(0,-0.2,6)
++Assert ([StupidTemplate.Patches.ContactStroke]::IsCatchWindow([UnityEngine.Vector3]::new(0,0,6),$blinkTarget,$up,0.95,0.03)) 'single sample of fast pass can appear reachable'
++Assert (![StupidTemplate.Patches.ContactStroke]::IsCatchTimingWindow($zero,$fast,$zero,$blinkTarget,$up,0.95,0.03,0.2,0.06)) 'one-frame fast pass is not a usable receiving-hand catch window'
++Assert ([StupidTemplate.Patches.ContactStroke]::IsDirectedDeparture($motion,[UnityEngine.Vector3]::new(0,1,3),$forward,1)) 'on-target outgoing velocity retains planned launch'
++Assert (![StupidTemplate.Patches.ContactStroke]::IsDirectedDeparture([UnityEngine.Vector3]::new(3,3,4),[UnityEngine.Vector3]::new(0,1,3),$forward,1)) 'side drift previously inside gaze cone is rejected by precise departure check'
++Assert (![StupidTemplate.Patches.ContactStroke]::IsDirectedDeparture([UnityEngine.Vector3]::new(0,3,-4),[UnityEngine.Vector3]::new(0,1,3),$forward,1)) 'backward velocity cannot release toward looked-at branch'
+ $gameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Gorilla Tag'
+ if (Test-Path (Join-Path $gameDir 'Gorilla Tag_Data\Managed\Assembly-CSharp.dll')) {
+     $game = [Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $gameDir 'Gorilla Tag_Data\Managed\Assembly-CSharp.dll'))
+@@ -403,6 +465,13 @@
+     Assert ($first.Parameters.Count -eq 3 -and $first.Parameters[0].ParameterType.FullName -eq 'UnityEngine.Vector3&') 'installed native hand-consumption hook signature matches'
+     Assert ($nativeHand.IsValueType) 'hook expects the installed value-type HandState'
+     Assert ((Calls $nativeHand 'FirstIteration') -match 'GetCurrentHandPosition' -and (Calls $nativeHand 'FinalizeHandPosition') -match 'GetCurrentHandPosition') 'installed native solver consumes controller input for cast and finalization'
++    foreach ($name in @('ApplyNativeScaleAdjustment','ExtraVelMultiplier')) {
++        Assert (@($nativePlayer.Methods | Where-Object Name -eq $name).Count -eq 1) "installed native gain helper $name matches read-only reflection adapter"
++    }
++    Assert ((Calls $nativePlayer 'StoreVelocities') -match 'GTVector3Extensions::Average') 'native jump gain depends on averaged rig velocity, not prefix-only head motion'
++    $nativeLate = $nativePlayer.Methods | Where-Object Name -eq 'LateUpdate'
++    $nativeLateOperands = ($nativeLate.Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++    Assert ($nativeLateOperands -match '::averagedVelocity' -and $nativeLateOperands -match '::get_jumpMultiplier' -and $nativeLateOperands -match '::get_siJumpMultiplier') 'installed solver still contains the averaged native jump-gain path motivating compensation'
+     $shrink = $nativePlayer.Methods | Where-Object Name -eq 'MaxSphereSizeForNoOverlap'
+     Assert (@($shrink.Body.Instructions | Where-Object { $_.OpCode.Name -eq 'ldc.r4' -and [Math]::Abs([double]$_.Operand-0.995) -lt 0.000001 }).Count -gt 0) 'installed collision sphere shrink motivating cast tolerance is present'
+     $game.Dispose()

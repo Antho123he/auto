@@ -1,0 +1,22 @@
+--- before/Plugin.cs
+
++++ Plugin.cs
+
+@@ -2100,6 +2100,7 @@
+
+ 			{
+ 				showGui = !showGui;
+ 			}
++			if (Keyboard.current != null && Keyboard.current.f7Key.wasPressedThisFrame) SetMovementOverlayEnabled(!movementOverlayEnabled);
+ 			if (Keyboard.current != null && Keyboard.current.f8Key.wasPressedThisFrame) SaveLocomotionReport();
+ 			if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
+ 			{
+@@ -2269,6 +2270,7 @@
+
+ 
+ 	private void OnGUI()
+ 	{
++		DrawMovementOverlay();
+ 		if (!showGui || GorillaTagger.Instance == null || GTPlayer.Instance == null)
+ 		{
+ 			return;

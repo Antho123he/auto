@@ -1,0 +1,78 @@
+--- before/check_locomotion_recorder.ps1
+
++++ check_locomotion_recorder.ps1
+
+@@ -208,6 +208,72 @@
+
+     Assert ((Calls $type 'SnapshotHand') -match 'IsPlayerCollider') 'other player collider names are filtered from diagnostics'
+     $recorderType=$asm.MainModule.GetType('StupidTemplate.Patches.LocomotionRecorder')
+     Assert ((Calls $recorderType 'Capture') -notmatch 'System.IO|JsonConvert|StreamWriter') 'frame capture never serializes or writes files on main thread'
++    Assert ((Calls $type 'ObserveContactResult') -match 'SampleMovementOverlay') 'overlay samples resolved movement independently of recorder capture'
++    Assert ((Calls $type 'SampleMovementOverlay') -match 'OverlayHand' -and (Calls $type 'SampleMovementOverlay') -match 'MovementOverlayStatus::Classify') 'production overlay uses measured palms and tested classification'
++    Assert ((Calls $type 'OverlayHand') -match 'GetHandReach' -and (Calls $type 'OverlayHand') -match 'GetLastPosition') 'reach evidence comes from actual resolved palm and arm limit'
++    Assert ((Calls $type 'OnGUI') -match 'DrawMovementOverlay' -and (Calls $type 'LateUpdate') -match 'UpdateMovementOverlay') 'desktop and stereo-world rendering are wired into plugin lifecycle'
++    Assert ((Calls $type 'DrawLocomotionDiagnostics') -match 'SetMovementOverlayEnabled' -and (Calls $type 'Update') -match 'SetMovementOverlayEnabled') 'General toggle and F7 reach the same overlay control'
++    Assert ((Calls $type 'StopLocomotionDiagnostics') -match 'DestroyMovementOverlay' -and (Calls $type 'ResetContactStrokes') -match 'ResetMovementOverlaySignals') 'disable and activation release destroy/hide visuals and clear old observations'
++    Assert ((Calls $type 'UpdateCommittedCatch') -match 'NoteMovementCatchMiss' -and (Calls $type 'BeginBranchStroke') -notmatch 'NoteMovementCatchMiss') 'catch failure observation belongs to deadline expiry, not infeasible planning'
++    Assert ((Calls $type 'BeginBranchStroke') -match 'NoteMovementGeometry' -and (Calls $type 'TryBeginBranchWrap') -match 'NoteMovementGeometry' -and (Calls $type 'ProbeWallObstacle') -match 'NoteMovementGeometry') 'branch planning, wrap and wall failure paths emit explicit route observations'
++    foreach ($method in @('SampleMovementOverlay','OverlayHand','UpdateMovementOverlay','DrawMovementOverlay','NoteMovementGeometry','NoteMovementCatchMiss')) {
++        Assert ((Calls $type $method) -notmatch '::(SetHandPlacement|AutoBranch|TryPlanBranchCatch|Raycast|SphereCast|AddForce|MovePosition|Capture)\(') 'overlay does not drive hands, scan new geometry, move the body or write recorder samples'
++    }
++    $sampleOperands=(($type.Methods | Where-Object Name -eq 'SampleMovementOverlay').Body.Instructions | Where-Object Operand | ForEach-Object {$_.Operand.ToString()}) -join "`n"
++    Assert ($sampleOperands -notmatch '::diagnosticsEnabled|::failureRecorder') 'overlay works with recorder disabled or unavailable'
++    $renderOperands=(($type.Methods | Where-Object Name -eq 'UpdateMovementOverlay').Body.Instructions | Where-Object Operand | ForEach-Object {$_.Operand.ToString()}) -join "`n"
++    Assert ($renderOperands -match 'TMPro.TextMeshPro' -and $renderOperands -notmatch 'UnityEngine.Collider|UnityEngine.Rigidbody') 'headset text has no collision or movement components'
++
++    foreach ($scale in @(0.5,1,2)) {
++        foreach ($hz in @(72,90,120)) {
++            foreach ($leftNear in @($false,$true)) {
++                foreach ($rightNear in @($false,$true)) {
++                    $left=[StupidTemplate.Patches.DiagnosticHand]::new(); $left.reach=0.95*$scale; $left.contact=$true
++                    $left.reachMargin=$(if($leftNear){0.02*$scale}else{0.2*$scale})
++                    $right=[StupidTemplate.Patches.DiagnosticHand]::new(); $right.reach=0.95*$scale; $right.commandValid=$true
++                    $right.reachMargin=$(if($rightNear){-0.01*$scale}else{0.2*$scale})
++                    foreach ($geometry in @($false,$true)) {
++                        foreach ($miss in @($false,$true)) {
++                            $s=[StupidTemplate.Patches.MovementOverlayStatus]::Classify($true,10,$scale,$left,$right,$(if($geometry){10.65}else{9}),$(if($miss){13}else{9}))
++                            Assert ($s.geometry -eq $geometry -and $s.catchMiss -eq $miss -and $s.leftExhausted -eq $leftNear -and $s.rightExhausted -eq $rightNear) 'geometry, catch and each arm remain independently visible at every scale/refresh'
++                            $text=$s.Format('fixture','no clear route','released catch deadline expired',$false,$false,$false,$false)
++                            Assert ($text.Contains('Geometry:') -and $text.Contains('Arm reach:') -and $text.Contains('Branch catch:')) 'every status includes all three independent diagnostic rows'
++                            Assert ($text.Contains('UNREACHABLE') -eq $geometry -and $text.Contains('FAILED') -eq $miss -and $text.Contains('EXHAUSTED') -eq ($leftNear -or $rightNear)) 'user-visible labels exactly reflect the classified evidence'
++                            $idle=[StupidTemplate.Patches.MovementOverlayStatus]::Classify($false,10,$scale,$left,$right,11,13)
++                            Assert (!$idle.geometry -and !$idle.catchMiss -and !$idle.leftExhausted -and !$idle.rightExhausted) 'B release clears actionable labels even when a recent event exists'
++                        }
++                    }
++                }
++            }
++            $clear=[StupidTemplate.Patches.DiagnosticHand]::new()
++            $before=[StupidTemplate.Patches.MovementOverlayStatus]::Classify($true,(13-1.0/$hz),$scale,$clear,$clear,9,13)
++            $expired=[StupidTemplate.Patches.MovementOverlayStatus]::Classify($true,13,$scale,$clear,$clear,9,13)
++            Assert ($before.catchMiss -and !$expired.catchMiss) 'recent failed catch expires at the exact unscaled deadline'
++        }
++    }
++    foreach ($margin in @([single]::NaN,[single]::PositiveInfinity,[single]::NegativeInfinity)) {
++        $hand=[StupidTemplate.Patches.DiagnosticHand]::new(); $hand.reach=0.95; $hand.reachMargin=$margin; $hand.contact=$true
++        $s=[StupidTemplate.Patches.MovementOverlayStatus]::Classify($true,1,1,$hand,$hand,0,0)
++        Assert (!$s.leftExhausted -and !$s.rightExhausted -and $s.Format('fixture','','',$false,$false,$false,$false).Contains('unknown')) 'invalid tracking values never masquerade as measured exhaustion'
++    }
++    $free=[StupidTemplate.Patches.DiagnosticHand]::new(); $free.reach=0.95; $free.reachMargin=-0.5
++    $s=[StupidTemplate.Patches.MovementOverlayStatus]::Classify($true,1,1,$free,$free,0,0)
++    Assert (!$s.leftExhausted -and !$s.rightExhausted) 'uncommanded noncontact XR hands cannot claim a controller reach stall'
++    foreach ($enabled in @($false,$true)) {
++        foreach ($active in @($false,$true)) {
++            foreach ($text in @($false,$true)) {
++                foreach ($age in @(-1,0,0.1,0.5,0.6,[single]::NaN)) {
++                    Assert ([StupidTemplate.Patches.MovementOverlayStatus]::IsVisible($enabled,$active,$age,$text) -eq ($enabled -and $active -and $text -and $age -ge 0 -and $age -le 0.5)) 'hidden/idle/stale overlay cannot keep old diagnostics onscreen'
++                }
++            }
++        }
++    }
++    $s=[StupidTemplate.Patches.MovementOverlayStatus]::Classify($true,1,1,$free,$free,0,0)
++    Assert ($s.Format('Contact stalled/reversed','','',$false,$false,$true,$true) -notmatch 'UNREACHABLE|FAILED|EXHAUSTED') 'generic stalls and rejected commands are not falsely assigned a geometric/catch/reach cause'
++    Assert ($s.Format('fixture','','',$true,$false,$false,$false).Contains('planned / not released')) 'planned catch is distinct from actual flight'
++    Assert ($s.Format('fixture','','',$true,$true,$false,$false).Contains('in flight / awaiting real contact')) 'in-flight catch is not called failed early'
++    $long=$s.Format(('x'*1000)+"`nspoofed row",'', '',$false,$false,$false,$false)
++    Assert ($long.Length -lt 650 -and ($long -split "`n").Length -eq 7) 'controller display strings are bounded and cannot inject diagnostic rows'
+ } finally { $asm.Dispose() }
+ Write-Host "Local recorder regression OK: $script:checks assertions; reports, JSONL, bounded history/rotation/retention, detector fixtures, I/O failure and compiled hooks verified."
+ Write-Host "Synthetic fixtures retained at $root"

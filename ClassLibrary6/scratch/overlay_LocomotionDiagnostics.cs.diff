@@ -1,0 +1,258 @@
+--- before/LocomotionDiagnostics.cs
+
++++ LocomotionDiagnostics.cs
+
+@@ -1,5 +1,7 @@
+
+ using System;
+ using System.IO;
++using System.Globalization;
++using TMPro;
+ using GorillaLocomotion;
+ using UnityEngine;
+ using UnityEngine.SceneManagement;
+@@ -15,6 +17,171 @@
+
+     private static bool diagnosticsGroundNear, diagnosticsGroundWood;
+     private static float diagnosticsGroundDistance = -1f;
+     private static DiagnosticHand diagnosticLeftCommand, diagnosticRightCommand;
++    private static bool movementOverlayEnabled = true;
++    private static TextMeshPro? movementOverlayText;
++    private static GUIStyle? movementOverlayStyle;
++    private static Material? movementOverlayMaterial;
++    private static float movementOverlayNextCreate;
++    private static string movementOverlayBody = "", movementOverlayError = "";
++    private static float movementOverlayNextSample, movementOverlaySampleTime = float.NegativeInfinity;
++    private static float movementGeometryUntil = float.NegativeInfinity, movementCatchUntil = float.NegativeInfinity;
++    private static string movementGeometryReason = "", movementCatchReason = "";
++
++    // Controller observations only: never place hands, scan physics, or change a plan.
++    private static void NoteMovementGeometry(string reason)
++    {
++        movementGeometryReason = reason;
++        movementGeometryUntil = Time.unscaledTime + 0.65f;
++    }
++
++    private static void NoteMovementCatchMiss()
++    {
++        movementOverlayNextSample = 0f;
++        movementCatchReason = "released catch deadline expired";
++        movementCatchUntil = Time.unscaledTime + 3f;
++    }
++
++    private static void ResetMovementOverlaySignals()
++    {
++        movementGeometryUntil = movementCatchUntil = float.NegativeInfinity;
++        movementGeometryReason = movementCatchReason = movementOverlayBody = "";
++        movementOverlaySampleTime = float.NegativeInfinity;
++        movementOverlayNextSample = 0f;
++    }
++
++    private static DiagnosticHand OverlayHand(bool right, Vector3 head, float scale)
++    {
++        var hand = right ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
++        float reach = GetHandReach(right, scale);
++        return new DiagnosticHand
++        {
++            contact = hand.isColliding, previousContact = hand.wasColliding,
++            commandValid = (right ? rightSolverCommand : leftSolverCommand).valid,
++            reach = reach, reachMargin = reach - Vector3.Distance(head, hand.GetLastPosition())
++        };
++    }
++
++    private static void SampleMovementOverlay(bool active)
++    {
++        if (!movementOverlayEnabled || !active) return;
++        float now = Time.unscaledTime;
++        if (now < movementOverlayNextSample) return;
++        movementOverlayNextSample = now + 0.1f;
++        var head = GorillaTagger.Instance.headCollider.transform;
++        float scale = GTPlayer.Instance.scale > 0.01f ? GTPlayer.Instance.scale : 1f;
++        var status = MovementOverlayStatus.Classify(active, now, scale,
++            OverlayHand(false, head.position, scale), OverlayHand(true, head.position, scale),
++            movementGeometryUntil, movementCatchUntil);
++        movementOverlayBody = status.Format(currentLocomotionState, movementGeometryReason, movementCatchReason,
++            plannedBranchCatch.collider != null, HasReleasedBranchCatch, blockedHandCommands > 0,
++            stalledContactTime > 0.18f || wallNoTravelTime > 0.18f);
++        movementOverlaySampleTime = now;
++    }
++
++    private static bool MovementOverlayVisible()
++        => GTPlayer.Instance != null && GorillaTagger.Instance != null && GorillaTagger.Instance.headCollider != null
++            && MovementOverlayStatus.IsVisible(movementOverlayEnabled,
++                ControllerInputPoller.instance != null && ControllerInputPoller.instance.rightControllerSecondaryButton,
++                Time.unscaledTime - movementOverlaySampleTime, movementOverlayBody.Length > 0);
++
++    private void LateUpdate()
++    {
++        UpdateMovementOverlay();
++    }
++
++    private static void UpdateMovementOverlay()
++    {
++        if (!MovementOverlayVisible())
++        {
++            if (movementOverlayText != null) movementOverlayText.gameObject.SetActive(false);
++            return;
++        }
++        try
++        {
++            Transform head = GorillaTagger.Instance.headCollider.transform;
++            if (movementOverlayText == null)
++            {
++                if (Time.unscaledTime < movementOverlayNextCreate) return;
++                movementOverlayNextCreate = Time.unscaledTime + 1f;
++                // Existing project reference; use the game's font, never download an asset.
++                TMP_FontAsset font = TMP_Settings.defaultFontAsset;
++                if (font == null)
++                {
++                    movementOverlayError = "VR overlay font unavailable; desktop overlay remains available.";
++                    return;
++                }
++                var panel = new GameObject("AutoBranch Movement Diagnostics");
++                panel.transform.SetParent(head, false);
++                movementOverlayText = panel.AddComponent<TextMeshPro>();
++                movementOverlayText.font = font;
++                movementOverlayMaterial = new Material(font.material);
++                if (movementOverlayMaterial.HasProperty("_OutlineWidth")) movementOverlayMaterial.SetFloat("_OutlineWidth", 0.18f);
++                if (movementOverlayMaterial.HasProperty("_OutlineColor")) movementOverlayMaterial.SetColor("_OutlineColor", Color.black);
++                if (movementOverlayMaterial.HasProperty("_ZTestMode")) movementOverlayMaterial.SetFloat("_ZTestMode", 8f);
++                movementOverlayText.fontSharedMaterial = movementOverlayMaterial;
++                movementOverlayText.sortingOrder = 32767;
++                movementOverlayText.fontSize = 2.2f;
++                movementOverlayText.alignment = TextAlignmentOptions.TopLeft;
++                movementOverlayText.richText = false;
++                movementOverlayText.textWrappingMode = TextWrappingModes.NoWrap;
++                movementOverlayText.color = new Color(1f, 0.94f, 0.65f, 1f);
++                movementOverlayText.rectTransform.pivot = new Vector2(0f, 1f);
++                movementOverlayText.rectTransform.sizeDelta = new Vector2(0.95f, 0.38f);
++                movementOverlayError = "";
++            }
++            if (movementOverlayText.transform.parent != head) movementOverlayText.transform.SetParent(head, false);
++            // Counter parent scale: use player scale once, including resized rigs.
++            float scale = GTPlayer.Instance.scale > 0.01f ? GTPlayer.Instance.scale : 1f;
++            Vector3 parentScale = head.lossyScale;
++            movementOverlayText.transform.localScale = new Vector3(scale / Mathf.Max(0.01f, Mathf.Abs(parentScale.x)),
++                scale / Mathf.Max(0.01f, Mathf.Abs(parentScale.y)), scale / Mathf.Max(0.01f, Mathf.Abs(parentScale.z)));
++            movementOverlayText.transform.position = head.position + head.rotation * (new Vector3(-0.42f, -0.18f, 1.3f) * scale);
++            movementOverlayText.transform.rotation = head.rotation;
++            if (movementOverlayText.text != movementOverlayBody) movementOverlayText.text = movementOverlayBody;
++            movementOverlayText.gameObject.SetActive(true);
++        }
++        catch (Exception error)
++        {
++            movementOverlayError = "VR overlay unavailable: " + error.GetType().Name;
++            DestroyMovementOverlay();
++            // Only report changed failures; leave desktop diagnosis available.
++            if (lastMovementOverlayError != movementOverlayError)
++            {
++                Debug.LogWarning("[AutoBranch Diagnostics] " + movementOverlayError);
++                lastMovementOverlayError = movementOverlayError;
++            }
++        }
++    }
++    private static string lastMovementOverlayError = "";
++
++    private static void DestroyMovementOverlay()
++    {
++        if (movementOverlayText != null) UnityEngine.Object.Destroy(movementOverlayText.gameObject);
++        movementOverlayText = null;
++        if (movementOverlayMaterial != null) UnityEngine.Object.Destroy(movementOverlayMaterial);
++        movementOverlayMaterial = null;
++    }
++
++    private static void SetMovementOverlayEnabled(bool enabled)
++    {
++        movementOverlayEnabled = enabled;
++        if (!enabled) DestroyMovementOverlay();
++        else { movementOverlayNextSample = movementOverlayNextCreate = 0f; movementOverlayError = lastMovementOverlayError = ""; }
++    }
++
++    private static void DrawMovementOverlay()
++    {
++        if (!MovementOverlayVisible()) return;
++        if (movementOverlayStyle == null)
++        {
++            movementOverlayStyle = new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft,
++                fontSize = 13, richText = false, wordWrap = false, padding = new RectOffset(10, 10, 8, 8) };
++            movementOverlayStyle.normal.textColor = new Color(1f, 0.94f, 0.65f, 1f);
++        }
++        float width = Mathf.Min(620f, Screen.width - 16f);
++        Rect area = new Rect(Mathf.Max(8f, Screen.width - width - 8f), 8f, width, 178f);
++        GUI.Box(area, movementOverlayBody, movementOverlayStyle);
++    }
+ 
+     private static DiagnosticVector DV(Vector3 value) => new DiagnosticVector(value.x, value.y, value.z);
+ 
+@@ -181,6 +348,10 @@
+
+ 
+     private static void DrawLocomotionDiagnostics()
+     {
++        bool overlay = GUILayout.Toggle(movementOverlayEnabled, " Movement diagnostic overlay (headset + desktop, F7)");
++        if (overlay != movementOverlayEnabled) SetMovementOverlayEnabled(overlay);
++        GUILayout.Label("Geometry = controller could not verify a route. Reach = measured palm at arm limit. Catch = released deadline missed. Observations, not a proven freeze cause.", stValue);
++        if (movementOverlayError.Length > 0) GUILayout.Label(movementOverlayError, stValue);
+         bool enabled = GUILayout.Toggle(diagnosticsEnabled, " Local failure recorder (automatic while B is held)");
+         if (enabled != diagnosticsEnabled)
+         {
+@@ -203,8 +374,58 @@
+
+ 
+     private static void StopLocomotionDiagnostics()
+     {
++        DestroyMovementOverlay();
++        ResetMovementOverlaySignals();
++        movementOverlayNextCreate = 0f;
++        movementOverlayError = lastMovementOverlayError = "";
+         try { failureRecorder?.Dispose(); }
+         catch (Exception error) { DiagnosticsFailed(error); }
+         finally { failureRecorder = null; }
+     }
+ }
++
++/// <summary>Pure presentation model; testable without Unity scene/physics or a recorder.</summary>
++public struct MovementOverlayStatus
++{
++    public bool active, geometry, catchMiss, leftExhausted, rightExhausted;
++    public float leftMargin, rightMargin;
++
++    public static MovementOverlayStatus Classify(bool active, float now, float scale, DiagnosticHand left,
++        DiagnosticHand right, float geometryUntil, float catchUntil)
++    {
++        return new MovementOverlayStatus
++        {
++            active = active, geometry = active && now < geometryUntil, catchMiss = active && now < catchUntil,
++            leftExhausted = active && AtReachLimit(left, scale), rightExhausted = active && AtReachLimit(right, scale),
++            leftMargin = left.reachMargin, rightMargin = right.reachMargin
++        };
++    }
++
++    private static bool AtReachLimit(DiagnosticHand hand, float scale)
++        => scale > 0.01f && !float.IsNaN(scale) && !float.IsInfinity(scale)
++            && hand.reach > 0f && !float.IsNaN(hand.reach) && !float.IsInfinity(hand.reach)
++            && !float.IsNaN(hand.reachMargin) && !float.IsInfinity(hand.reachMargin)
++            && (hand.contact || hand.previousContact || hand.commandValid) && hand.reachMargin <= 0.03f * scale;
++
++    public static bool IsVisible(bool enabled, bool active, float age, bool hasText)
++        => enabled && active && age >= 0f && age <= 0.5f && hasText;
++
++    private static string Margin(float margin)
++        => float.IsNaN(margin) || float.IsInfinity(margin) ? "unknown" : (margin * 100f).ToString("F1", CultureInfo.InvariantCulture) + "cm";
++
++    private static string Short(string value)
++        => string.IsNullOrEmpty(value) ? "none" : (value.Length > 70 ? value.Substring(0, 67) + "..." : value).Replace('\n', ' ').Replace('\r', ' ');
++
++    public string Format(string state, string geometryReason, string catchReason, bool planned, bool released, bool blocked, bool stalled)
++    {
++        if (!active) return "Movement diagnostics: idle (hold B)";
++        return "MOVEMENT DIAGNOSTICS  |  F7 hide  |  F8 report\n"
++            + "Geometry: " + (geometry ? "UNREACHABLE / " + Short(geometryReason) : "no route failure observed") + "\n"
++            + "Arm reach: " + (leftExhausted || rightExhausted ? "EXHAUSTED " + (leftExhausted ? "L " : "") + (rightExhausted ? "R" : "") : "available")
++            + " | margin L " + Margin(leftMargin) + " / R " + Margin(rightMargin) + "\n"
++            + "Branch catch: " + (catchMiss ? "FAILED (recent) / " + Short(catchReason) : released ? "in flight / awaiting real contact" : planned ? "planned / not released" : "no active plan") + "\n"
++            + "State: " + Short(state) + "\n"
++            + "Safety: " + (blocked ? "command refused" : "no refusal this frame") + (stalled ? " | stalled; cause unconfirmed" : "") + "\n"
++            + "Observed limits, not a proven cause of frozen arms.";
++    }
++}

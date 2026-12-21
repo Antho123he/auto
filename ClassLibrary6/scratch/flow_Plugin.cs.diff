@@ -1,0 +1,13 @@
+--- 
+
++++ 
+
+@@ -3948,6 +3948,7 @@
+
+ 				lastPlayerPos = position;
+ 			}
+ 			EnsureBranchesLoaded();
++			if (ContinueWallManeuver(forward, scale)) return;
+ 			RefreshBranchIntent(position, forward, scale);
+ 			if (!enableBranches) ClearBranchCommitment();
+ 			if (enableBranches && ContinueBranchWrap(transform, forward, scale)) return;

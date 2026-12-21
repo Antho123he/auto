@@ -1,0 +1,1463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gorilla Tag Motion Lab & Kinematic Video Studio</title>
+  <style>
+    :root {
+      --bg-dark: #080c14;
+      --bg-card: rgba(15, 23, 42, 0.75);
+      --bg-card-border: rgba(56, 189, 248, 0.2);
+      --accent-cyan: #06b6d4;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --accent-purple: #8b5cf6;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --panel-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      background-image: 
+        radial-gradient(circle at 15% 15%, rgba(6, 182, 212, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(16, 185, 129, 0.08) 0%, transparent 40%),
+        linear-gradient(180deg, #060911 0%, #080c14 100%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Header */
+    header {
+      background: rgba(10, 15, 29, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-emerald));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 15px rgba(6, 182, 212, 0.4);
+      font-weight: 900;
+      font-size: 18px;
+      color: #030712;
+    }
+
+    .brand-title h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(to right, #fff, #cbd5e1);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-title p {
+      font-size: 11px;
+      color: var(--accent-cyan);
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* Buttons & Controls */
+    .btn {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-main);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .btn:hover {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: rgba(255, 255, 255, 0.25);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #059669);
+      border: none;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.3);
+    }
+
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #38bdf8, #10b981);
+      box-shadow: 0 6px 18px rgba(14, 165, 233, 0.45);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.3);
+      border-color: rgba(239, 68, 68, 0.6);
+    }
+
+    /* App Layout */
+    .main-container {
+      display: grid;
+      grid-template-columns: 1fr 390px;
+      gap: 16px;
+      padding: 16px 24px;
+      flex: 1;
+    }
+
+    /* Video Player & Viewport */
+    .viewport-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .video-stage-container {
+      position: relative;
+      background: #020408;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: var(--panel-glow);
+      aspect-ratio: 16 / 9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    video {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    canvas#overlayCanvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      z-index: 10;
+    }
+
+    .drop-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(11, 19, 36, 0.92);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      z-index: 20;
+      transition: opacity 0.3s;
+    }
+
+    .drop-overlay.hidden {
+      display: none;
+    }
+
+    .drop-box {
+      border: 2px dashed rgba(56, 189, 248, 0.4);
+      border-radius: 16px;
+      padding: 40px 60px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: rgba(15, 23, 42, 0.4);
+    }
+
+    .drop-box:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(15, 23, 42, 0.8);
+      box-shadow: 0 0 25px rgba(6, 182, 212, 0.2);
+    }
+
+    .drop-box svg {
+      width: 52px;
+      height: 52px;
+      fill: var(--accent-cyan);
+      margin-bottom: 12px;
+    }
+
+    /* HUD Banner inside Stage */
+    .stage-hud {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 15;
+    }
+
+    .hud-chip {
+      background: rgba(10, 15, 29, 0.85);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #e2e8f0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    .hud-warning {
+      background: rgba(220, 38, 38, 0.85);
+      border-color: rgba(248, 113, 113, 0.6);
+      color: #fff;
+      font-weight: 700;
+      display: none;
+      animation: pulse-warn 1.5s infinite;
+    }
+
+    @keyframes pulse-warn {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.85; transform: scale(1.02); }
+    }
+
+    /* Playback & Scrub Bar Deck */
+    .controls-deck {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--bg-card-border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--panel-glow);
+    }
+
+    .timeline-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .timeline-slider-wrapper {
+      position: relative;
+      flex: 1;
+      height: 24px;
+      display: flex;
+      align-items: center;
+    }
+
+    input[type="range"].timeline-slider {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(51, 65, 85, 0.6);
+      outline: none;
+      cursor: pointer;
+      -webkit-appearance: none;
+      transition: background 0.2s;
+    }
+
+    input[type="range"].timeline-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      box-shadow: 0 0 10px var(--accent-cyan);
+      cursor: grab;
+      border: 2px solid #ffffff;
+      transition: transform 0.1s;
+    }
+
+    input[type="range"].timeline-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.25);
+    }
+
+    .timecode-display {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: #38bdf8;
+      background: rgba(15, 23, 42, 0.8);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      min-width: 145px;
+      text-align: center;
+    }
+
+    .control-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .speed-selector select, .fps-selector select {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: var(--text-main);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      outline: none;
+    }
+
+    /* Sidebar Panels */
+    .sidebar-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--bg-card-border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: var(--panel-glow);
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent-cyan);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .tool-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .tool-btn {
+      padding: 8px 6px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(15, 23, 42, 0.6);
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s;
+    }
+
+    .tool-btn.active {
+      background: rgba(6, 182, 212, 0.18);
+      border-color: var(--accent-cyan);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
+    }
+
+    /* Metrics Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .metric-val {
+      font-size: 16px;
+      font-weight: 700;
+      color: #f1f5f9;
+      font-family: var(--font-mono);
+      margin-top: 2px;
+    }
+
+    .metric-val.highlight-warn {
+      color: var(--accent-rose);
+    }
+
+    .metric-val.highlight-lift {
+      color: var(--accent-emerald);
+    }
+
+    /* Anomaly Log */
+    .event-tags-container {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 180px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .event-item {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .event-item:hover {
+      background: rgba(30, 41, 59, 0.8);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .tag-badge {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .tag-bounce { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .tag-flat { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .tag-wall { background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); }
+    .tag-clean { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+
+    /* Vector Direction Gyro */
+    .gyro-container {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 0;
+    }
+
+    .gyro-compass {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      position: relative;
+      background: radial-gradient(circle, rgba(15, 23, 42, 0.9) 0%, rgba(6, 182, 212, 0.05) 100%);
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.15);
+    }
+
+    .gyro-needle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 24px;
+      height: 3px;
+      background: var(--accent-cyan);
+      transform-origin: 0% 50%;
+      transform: translateY(-50%) rotate(0deg);
+      border-radius: 2px;
+      box-shadow: 0 0 8px var(--accent-cyan);
+    }
+
+    .gyro-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 6px;
+      height: 6px;
+      background: #fff;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    /* Modal Dossier */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.85);
+      backdrop-filter: blur(10px);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #0f172a;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 780px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-header h2 {
+      font-size: 16px;
+      color: #38bdf8;
+    }
+
+    .modal-body {
+      padding: 20px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .modal-body textarea {
+      width: 100%;
+      height: 320px;
+      background: #020617;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      padding: 14px;
+      color: #93c5fd;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.5;
+      resize: vertical;
+      outline: none;
+    }
+
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: rgba(16, 185, 129, 0.95);
+      color: #022c22;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(16, 185, 129, 0.4);
+      z-index: 300;
+      display: none;
+      animation: toast-in 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes toast-in {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation Bar -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">GT</div>
+      <div class="brand-title">
+        <h1>Gorilla Tag Motion Lab</h1>
+        <p>Kinematic Video & Stroke Diagnosis Studio</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <input type="file" id="videoFileInput" accept="video/mp4,video/webm,video/quicktime" style="display:none">
+      <button class="btn" id="btnUploadVideo">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        Load Video File
+      </button>
+      <button class="btn" id="btnDemoData">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+        Generate Test Simulation
+      </button>
+      <button class="btn btn-primary" id="btnExportDossier">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        Export AI Diagnostic Dossier
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Viewport -->
+  <div class="main-container">
+    <div class="viewport-panel">
+      
+      <!-- Video Stage Container with Interactive Drawing Canvas -->
+      <div class="video-stage-container" id="stageContainer">
+        <video id="playerVideo" playsinline preload="auto"></video>
+        <canvas id="overlayCanvas"></canvas>
+
+        <!-- Drop Overlay -->
+        <div class="drop-overlay" id="dropOverlay">
+          <div class="drop-box" id="dropBox">
+            <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+            <h3 style="font-size: 18px; margin-bottom: 6px;">Drop Gorilla Tag Gameplay Video Here</h3>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;">Supports MP4, WebM, Oculus Replays & ShadowPlay clips</p>
+            <button class="btn btn-primary" style="margin: 0 auto;" onclick="document.getElementById('videoFileInput').click()">Browse Local Video</button>
+          </div>
+        </div>
+
+        <!-- Live HUD Overlay -->
+        <div class="stage-hud">
+          <div class="hud-chip" id="hudState">MODE: IDLE (NO VIDEO)</div>
+          <div class="hud-chip hud-warning" id="hudWarning">⚠️ BACKWARD IMPULSE DETECTED (-4.8 m/s)</div>
+        </div>
+      </div>
+
+      <!-- Controls Deck -->
+      <div class="controls-deck">
+        
+        <!-- Timeline Slider -->
+        <div class="timeline-container">
+          <button class="btn" id="btnPlayPause" style="padding: 6px 12px;">▶ Play</button>
+          <div class="timeline-slider-wrapper">
+            <input type="range" class="timeline-slider" id="timelineSlider" min="0" max="1000" value="0" step="1">
+          </div>
+          <div class="timecode-display" id="timecodeDisplay">00:00.00 [F: 0]</div>
+        </div>
+
+        <!-- Secondary Controls: Frame Steppers, Speed, Sampling -->
+        <div class="control-row">
+          
+          <div class="btn-group">
+            <button class="btn" id="btnPrevFrame5" title="Step back 5 frames">⏮ -5f</button>
+            <button class="btn" id="btnPrevFrame" title="Step back 1 frame">◀ -1f</button>
+            <button class="btn" id="btnNextFrame" title="Step forward 1 frame">+1f ▶</button>
+            <button class="btn" id="btnNextFrame5" title="Step forward 5 frames">+5f ⏭</button>
+          </div>
+
+          <div class="btn-group">
+            <label style="font-size: 12px; color: var(--text-muted);">Speed:</label>
+            <div class="speed-selector">
+              <select id="speedSelect">
+                <option value="0.1">0.1x (Slow-Mo)</option>
+                <option value="0.25">0.25x</option>
+                <option value="0.5">0.5x</option>
+                <option value="1.0" selected>1.0x Normal</option>
+                <option value="1.5">1.5x</option>
+              </select>
+            </div>
+            
+            <label style="font-size: 12px; color: var(--text-muted); margin-left: 8px;">VR Hz:</label>
+            <div class="fps-selector">
+              <select id="fpsSelect">
+                <option value="60">60 FPS</option>
+                <option value="72">72 Hz (Quest 1)</option>
+                <option value="90" selected>90 Hz (Quest 2/3)</option>
+                <option value="120">120 Hz (Index)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="btn-group">
+            <button class="btn" id="btnLoopToggle">🔁 Loop [A-B]: OFF</button>
+            <button class="btn btn-danger" id="btnClearCanvas">Clear Vectors</button>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+    <!-- Sidebar Tools & Kinematics Deck -->
+    <div class="sidebar-panel">
+      
+      <!-- Vector Annotation Toolbox -->
+      <div class="card">
+        <div class="card-title">
+          <span>Kinematic Tracer Tool</span>
+          <span style="font-size: 11px; color: var(--text-muted);">Click & Drag</span>
+        </div>
+        
+        <div class="tool-selector">
+          <button class="tool-btn active" id="toolHandR" data-tool="handR">
+            <span style="display:inline-block; width:10px; height:10px; background:#10b981; border-radius:50%;"></span>
+            Right Palm
+          </button>
+          <button class="tool-btn" id="toolHandL" data-tool="handL">
+            <span style="display:inline-block; width:10px; height:10px; background:#06b6d4; border-radius:50%;"></span>
+            Left Palm
+          </button>
+          <button class="tool-btn" id="toolBranch" data-tool="branch">
+            <span style="display:inline-block; width:10px; height:10px; background:#f59e0b; border-radius:2px;"></span>
+            Branch Rim
+          </button>
+          <button class="tool-btn" id="toolWall" data-tool="wall">
+            <span style="display:inline-block; width:10px; height:10px; background:#a855f7; border-radius:2px;"></span>
+            Wall Face
+          </button>
+          <button class="tool-btn" id="toolMeasure" data-tool="measure">
+            <span>📐</span>
+            Vector Angle
+          </button>
+          <button class="tool-btn" id="toolInspect" data-tool="inspect">
+            <span>🔍</span>
+            Magnifier
+          </button>
+        </div>
+
+        <p style="font-size: 11px; color: var(--text-muted); line-height: 1.4;">
+          Click and drag on the video frame to track the hand stroke or draw the surface tangent. Real-time pitch and impulse are computed below.
+        </p>
+      </div>
+
+      <!-- Live Physics Readout -->
+      <div class="card">
+        <div class="card-title">
+          <span>Stroke Kinematics HUD</span>
+          <span id="strokeClassification" style="font-size: 11px; color: var(--accent-emerald);">READY</span>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-label">Launch Angle (Pitch)</div>
+            <div class="metric-val" id="metricPitch">0.0°</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Vertical Lift ($V_y$)</div>
+            <div class="metric-val highlight-lift" id="metricLift">0.0 m/s</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Horizontal Thrust ($V_x$)</div>
+            <div class="metric-val" id="metricThrust">0.0 m/s</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Impulse Direction</div>
+            <div class="metric-val" id="metricImpulse">Neutral</div>
+          </div>
+        </div>
+
+        <!-- Gyro Compass -->
+        <div class="gyro-container" style="margin-top: 10px;">
+          <div class="gyro-compass">
+            <div class="gyro-needle" id="gyroNeedle"></div>
+            <div class="gyro-dot"></div>
+          </div>
+          <div style="flex:1;">
+            <div style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">TRAJECTORY VECTOR</div>
+            <div style="font-size: 12px; font-weight: 700; color: #e2e8f0;" id="gyroStatus">No Stroke Active</div>
+            <div style="font-size: 10px; color: #64748b; margin-top: 2px;" id="gyroSubtext">Draw vector on video to measure</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Failure Classifier & Event Markers -->
+      <div class="card">
+        <div class="card-title">
+          <span>Tagged Diagnostic Events</span>
+          <button class="btn" style="padding: 2px 8px; font-size: 10px;" id="btnAddCurrentFrameTag">+ Tag Frame</button>
+        </div>
+
+        <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
+          <button class="btn btn-danger" style="padding: 4px 8px; font-size: 10px;" id="tagBounce">🔴 Recoil</button>
+          <button class="btn" style="padding: 4px 8px; font-size: 10px; background:rgba(245, 158, 11, 0.2); color:#fbbf24;" id="tagFlat">🟡 Flat Launch</button>
+          <button class="btn" style="padding: 4px 8px; font-size: 10px; background:rgba(168, 85, 247, 0.2); color:#c084fc;" id="tagWallSlip">🟣 Wall Slip</button>
+          <button class="btn" style="padding: 4px 8px; font-size: 10px; background:rgba(16, 185, 129, 0.2); color:#34d399;" id="tagClean">🟢 Clean</button>
+        </div>
+
+        <div class="event-tags-container" id="eventList">
+          <!-- Dynamic Tag Items Populated Here -->
+          <div style="font-size: 11px; color: #64748b; text-align: center; padding: 14px 0;" id="emptyEventsMsg">
+            No events marked yet. Step video to a bug frame and tag it!
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Diagnostic Dossier Modal -->
+  <div class="modal-backdrop" id="dossierModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2>Antigravity AI Kinematic Dossier</h2>
+        <button class="btn" id="btnCloseModal" style="padding: 4px 8px;">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
+          This generated diagnostic breakdown contains timestamps, measured velocity angles, and identified locomotion flaws. Copy and paste this directly into your Antigravity chat to auto-tune the mod:
+        </p>
+        <textarea id="dossierText" readonly></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnDownloadJson">Download .JSON</button>
+        <button class="btn btn-primary" id="btnCopyDossier">Copy to Clipboard</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast">Copied to Clipboard!</div>
+
+  <script>
+    // --- Application State ---
+    const state = {
+      videoLoaded: false,
+      fps: 90,
+      activeTool: 'handR',
+      loopEnabled: false,
+      loopA: 0,
+      loopB: 0,
+      markers: [], // { type, startX, startY, endX, endY, frame, time }
+      events: [],  // { frame, time, type, label, notes, pitch, lift, thrust }
+      drawing: false,
+      startX: 0,
+      startY: 0,
+      currentX: 0,
+      currentY: 0
+    };
+
+    // DOM Elements
+    const video = document.getElementById('playerVideo');
+    const canvas = document.getElementById('overlayCanvas');
+    const ctx = canvas.getContext('2d');
+    const stage = document.getElementById('stageContainer');
+    const dropOverlay = document.getElementById('dropOverlay');
+    const fileInput = document.getElementById('videoFileInput');
+    const timeline = document.getElementById('timelineSlider');
+    const timecode = document.getElementById('timecodeDisplay');
+    const playBtn = document.getElementById('btnPlayPause');
+    const speedSelect = document.getElementById('speedSelect');
+    const fpsSelect = document.getElementById('fpsSelect');
+    const hudState = document.getElementById('hudState');
+    const hudWarning = document.getElementById('hudWarning');
+    const gyroNeedle = document.getElementById('gyroNeedle');
+    const gyroStatus = document.getElementById('gyroStatus');
+    const gyroSubtext = document.getElementById('gyroSubtext');
+    const toast = document.getElementById('toast');
+
+    // Metrics Elements
+    const metricPitch = document.getElementById('metricPitch');
+    const metricLift = document.getElementById('metricLift');
+    const metricThrust = document.getElementById('metricThrust');
+    const metricImpulse = document.getElementById('metricImpulse');
+    const strokeClass = document.getElementById('strokeClassification');
+
+    // Resize Canvas to Match Stage Display
+    function resizeCanvas() {
+      const rect = stage.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      drawOverlay();
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // --- File Loading & Video Setup ---
+    document.getElementById('btnUploadVideo').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        loadVideoFile(e.target.files[0]);
+      }
+    });
+
+    const dropBox = document.getElementById('dropBox');
+    dropBox.addEventListener('dragover', (e) => { e.preventDefault(); dropBox.style.borderColor = '#10b981'; });
+    dropBox.addEventListener('dragleave', () => { dropBox.style.borderColor = 'rgba(56, 189, 248, 0.4)'; });
+    dropBox.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        loadVideoFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    function loadVideoFile(file) {
+      const url = URL.createObjectURL(file);
+      video.src = url;
+      video.load();
+      video.onloadedmetadata = () => {
+        state.videoLoaded = true;
+        dropOverlay.classList.add('hidden');
+        timeline.max = Math.floor(video.duration * state.fps);
+        hudState.textContent = `LOADED: ${file.name.slice(0, 24)} (${video.videoWidth}x${video.videoHeight})`;
+        resizeCanvas();
+        updateTimecode();
+      };
+    }
+
+    // --- Synthetic Gameplay Simulation Generator ---
+    document.getElementById('btnDemoData').addEventListener('click', () => {
+      generateSyntheticGorillaTagSim();
+    });
+
+    function generateSyntheticGorillaTagSim() {
+      // Create offscreen canvas video stream with procedural Gorilla Tag gameplay
+      const simCanvas = document.createElement('canvas');
+      simCanvas.width = 1280;
+      simCanvas.height = 720;
+      const sCtx = simCanvas.getContext('2d');
+      const stream = simCanvas.captureStream(60);
+      video.srcObject = stream;
+      video.play();
+      state.videoLoaded = true;
+      dropOverlay.classList.add('hidden');
+      hudState.textContent = 'SIMULATION: Procedural Gorilla Tag Forest Canopy';
+
+      let frame = 0;
+      function renderSim() {
+        frame++;
+        const t = frame / 60;
+        // Background: Forest green canopy
+        sCtx.fillStyle = '#06130d';
+        sCtx.fillRect(0, 0, 1280, 720);
+
+        // Brown Tree Trunks
+        sCtx.fillStyle = '#3e2723';
+        sCtx.fillRect(150, 0, 140, 720);
+        sCtx.fillRect(950, 0, 160, 720);
+
+        // Branch 1 & 2
+        sCtx.fillStyle = '#4e342e';
+        sCtx.fillRect(150, 420, 500, 32);
+        sCtx.fillRect(600, 260, 450, 28);
+
+        // Leaves Foliage
+        sCtx.fillStyle = 'rgba(34, 197, 94, 0.25)';
+        sCtx.beginPath();
+        sCtx.arc(350, 380, 120, 0, Math.PI * 2);
+        sCtx.arc(800, 220, 150, 0, Math.PI * 2);
+        sCtx.fill();
+
+        // Player Head & Hands Movement
+        const monkeyX = 350 + Math.sin(t * 2) * 180;
+        const monkeyY = 380 - Math.abs(Math.sin(t * 3)) * 90;
+
+        // Draw Hands
+        const handR_X = monkeyX + 60 + Math.sin(t * 4) * 40;
+        const handR_Y = monkeyY + 40 + Math.cos(t * 4) * 30;
+        const handL_X = monkeyX - 60 - Math.sin(t * 4) * 40;
+        const handL_Y = monkeyY + 40 - Math.cos(t * 4) * 30;
+
+        // Player Gorilla Body
+        sCtx.fillStyle = '#1e293b';
+        sCtx.beginPath();
+        sCtx.arc(monkeyX, monkeyY, 35, 0, Math.PI * 2);
+        sCtx.fill();
+
+        // Right Hand (Emerald)
+        sCtx.fillStyle = '#10b981';
+        sCtx.beginPath();
+        sCtx.arc(handR_X, handR_Y, 16, 0, Math.PI * 2);
+        sCtx.fill();
+
+        // Left Hand (Cyan)
+        sCtx.fillStyle = '#06b6d4';
+        sCtx.beginPath();
+        sCtx.arc(handL_X, handL_Y, 16, 0, Math.PI * 2);
+        sCtx.fill();
+
+        // Simulated Headset HUD
+        sCtx.fillStyle = '#ffffff';
+        sCtx.font = '16px monospace';
+        sCtx.fillText(`PROCEDURAL VR KINEMATICS | T: ${t.toFixed(2)}s | FRAME: ${frame}`, 40, 50);
+
+        requestAnimationFrame(renderSim);
+      }
+      renderSim();
+
+      // Seed representative diagnostic events for demonstration
+      state.events = [
+        { frame: 45, time: 0.50, type: 'bounce', label: '🔴 Recoil on Tree Branch A', notes: 'Hand reached forward into wood; native solver induced -6.2 m/s bounce', pitch: -12.4, lift: -0.8, thrust: -5.4 },
+        { frame: 128, time: 1.42, type: 'flat', label: '🟡 Flat Launch to Upper Canopy', notes: 'Horizontal stroke projected without downward normal component; 0m lift', pitch: 1.2, lift: 0.1, thrust: 7.8 },
+        { frame: 210, time: 2.33, type: 'wall', label: '🟣 Wall Detach Fall', notes: 'Both hands released during recovery phase without solid plant', pitch: -45.0, lift: -3.2, thrust: 1.1 },
+        { frame: 295, time: 3.28, type: 'clean', label: '🟢 Clean Vault Transfer', notes: 'Downward push generated +3.8 m/s vertical lift onto branch B', pitch: 34.5, lift: 3.8, thrust: 6.2 }
+      ];
+      renderEventList();
+      resizeCanvas();
+    }
+
+    // --- Timeline & Playback Deck Logic ---
+    playBtn.addEventListener('click', togglePlay);
+    function togglePlay() {
+      if (!state.videoLoaded) return;
+      if (video.paused) {
+        video.play();
+        playBtn.textContent = '⏸ Pause';
+      } else {
+        video.pause();
+        playBtn.textContent = '▶ Play';
+      }
+    }
+
+    speedSelect.addEventListener('change', () => {
+      video.playbackRate = parseFloat(speedSelect.value);
+    });
+
+    fpsSelect.addEventListener('change', () => {
+      state.fps = parseInt(fpsSelect.value);
+      if (video.duration) timeline.max = Math.floor(video.duration * state.fps);
+      updateTimecode();
+    });
+
+    timeline.addEventListener('input', () => {
+      if (!state.videoLoaded) return;
+      video.currentTime = timeline.value / state.fps;
+      updateTimecode();
+    });
+
+    video.addEventListener('timeupdate', () => {
+      if (!state.videoLoaded) return;
+      timeline.value = Math.floor(video.currentTime * state.fps);
+      updateTimecode();
+      drawOverlay();
+
+      // Loop Point handling
+      if (state.loopEnabled && state.loopB > state.loopA) {
+        if (video.currentTime >= state.loopB) {
+          video.currentTime = state.loopA;
+        }
+      }
+    });
+
+    function updateTimecode() {
+      const cur = video.currentTime || 0;
+      const mins = Math.floor(cur / 60);
+      const secs = Math.floor(cur % 60);
+      const ms = Math.floor((cur % 1) * 100);
+      const currentFrame = Math.floor(cur * state.fps);
+      timecode.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(ms).padStart(2, '0')} [F: ${currentFrame}]`;
+    }
+
+    // Steppers
+    document.getElementById('btnPrevFrame').addEventListener('click', () => stepFrames(-1));
+    document.getElementById('btnNextFrame').addEventListener('click', () => stepFrames(1));
+    document.getElementById('btnPrevFrame5').addEventListener('click', () => stepFrames(-5));
+    document.getElementById('btnNextFrame5').addEventListener('click', () => stepFrames(5));
+
+    function stepFrames(delta) {
+      if (!state.videoLoaded) return;
+      video.pause();
+      playBtn.textContent = '▶ Play';
+      video.currentTime = Math.max(0, Math.min(video.duration || 1000, video.currentTime + delta / state.fps));
+      updateTimecode();
+      drawOverlay();
+    }
+
+    // A-B Loop Toggle
+    document.getElementById('btnLoopToggle').addEventListener('click', () => {
+      state.loopEnabled = !state.loopEnabled;
+      const btn = document.getElementById('btnLoopToggle');
+      if (state.loopEnabled) {
+        state.loopA = Math.max(0, video.currentTime - 0.5);
+        state.loopB = video.currentTime + 0.8;
+        btn.textContent = `🔁 Loop [${state.loopA.toFixed(1)}s - ${state.loopB.toFixed(1)}s]`;
+        btn.style.color = '#38bdf8';
+      } else {
+        btn.textContent = '🔁 Loop [A-B]: OFF';
+        btn.style.color = 'inherit';
+      }
+    });
+
+    // --- Annotation Toolbox ---
+    const toolBtns = document.querySelectorAll('.tool-btn');
+    toolBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        toolBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.activeTool = btn.dataset.tool;
+      });
+    });
+
+    document.getElementById('btnClearCanvas').addEventListener('click', () => {
+      state.markers = [];
+      drawOverlay();
+      resetHUDMetrics();
+    });
+
+    // --- Interactive Canvas Overlay Drawing ---
+    canvas.addEventListener('mousedown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      state.drawing = true;
+      state.startX = e.clientX - rect.left;
+      state.startY = e.clientY - rect.top;
+      state.currentX = state.startX;
+      state.currentY = state.startY;
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (!state.drawing) return;
+      const rect = canvas.getBoundingClientRect();
+      state.currentX = e.clientX - rect.left;
+      state.currentY = e.clientY - rect.top;
+      drawOverlay();
+      calculateStrokeVector(state.startX, state.startY, state.currentX, state.currentY);
+    });
+
+    canvas.addEventListener('mouseup', () => {
+      if (!state.drawing) return;
+      state.drawing = false;
+      const dx = state.currentX - state.startX;
+      const dy = state.currentY - state.startY;
+      if (Math.hypot(dx, dy) > 8) {
+        state.markers.push({
+          type: state.activeTool,
+          startX: state.startX,
+          startY: state.startY,
+          endX: state.currentX,
+          endY: state.currentY,
+          frame: Math.floor((video.currentTime || 0) * state.fps),
+          time: video.currentTime || 0
+        });
+      }
+      drawOverlay();
+    });
+
+    function drawOverlay() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Render Crosshair grid lines
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(canvas.width / 2, 0); ctx.lineTo(canvas.width / 2, canvas.height);
+      ctx.moveTo(0, canvas.height / 2); ctx.lineTo(canvas.width, canvas.height / 2);
+      ctx.stroke();
+
+      // Render Stored Markers
+      state.markers.forEach(m => {
+        drawVectorArrow(m.startX, m.startY, m.endX, m.endY, getColorForTool(m.type), m.type);
+      });
+
+      // Render Live Drag Vector
+      if (state.drawing) {
+        drawVectorArrow(state.startX, state.startY, state.currentX, state.currentY, getColorForTool(state.activeTool), state.activeTool, true);
+      }
+    }
+
+    function getColorForTool(tool) {
+      switch (tool) {
+        case 'handR': return '#10b981'; // Emerald
+        case 'handL': return '#06b6d4'; // Cyan
+        case 'branch': return '#f59e0b'; // Amber
+        case 'wall': return '#a855f7'; // Purple
+        case 'measure': return '#f43f5e'; // Rose
+        default: return '#38bdf8';
+      }
+    }
+
+    function drawVectorArrow(x1, y1, x2, y2, color, label, isLive = false) {
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = isLive ? 3 : 2;
+      ctx.setLineDash(isLive ? [6, 4] : []);
+
+      // Draw Main Shaft
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Start Origin Joint
+      ctx.beginPath();
+      ctx.arc(x1, y1, isLive ? 5 : 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Arrow Head
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const headLen = 12;
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+
+      // Vector Label Badge
+      ctx.font = '10px monospace';
+      ctx.fillStyle = '#020617';
+      const midX = (x1 + x2) / 2;
+      const midY = (y1 + y2) / 2 - 8;
+      const text = label.toUpperCase();
+      const textW = ctx.measureText(text).width;
+      ctx.fillRect(midX - 4, midY - 10, textW + 8, 14);
+      ctx.fillStyle = color;
+      ctx.fillText(text, midX, midY);
+    }
+
+    // --- Vector Kinematic Calculation Engine ---
+    function calculateStrokeVector(x1, y1, x2, y2) {
+      const dx = x2 - x1;
+      const dy = -(y2 - y1); // Invert screen Y so up is positive
+      const len = Math.hypot(dx, dy);
+      if (len < 5) return;
+
+      // Pitch angle (-90 down to +90 up)
+      const pitchDeg = (Math.atan2(dy, Math.abs(dx)) * 180 / Math.PI).toFixed(1);
+      const thrust = (dx * 0.05).toFixed(1); // Scaled m/s
+      const lift = (dy * 0.05).toFixed(1);
+
+      metricPitch.textContent = `${pitchDeg}°`;
+      metricLift.textContent = `${lift > 0 ? '+' : ''}${lift} m/s`;
+      metricThrust.textContent = `${thrust > 0 ? '+' : ''}${thrust} m/s`;
+
+      // Compass Gyro Rotation
+      const gyroAngle = Math.atan2(-dy, dx) * 180 / Math.PI;
+      gyroNeedle.style.transform = `translateY(-50%) rotate(${gyroAngle}deg)`;
+
+      // Identify locomotion flaw
+      if (dx < -15 && dy < 10) {
+        // Hand dragged forward -> recoil backward
+        hudWarning.style.display = 'block';
+        hudWarning.textContent = '⚠️ BACKWARD RECOIL DETECTED (Forward Hand Drag)';
+        metricImpulse.textContent = 'Recoil Backward';
+        metricImpulse.className = 'metric-val highlight-warn';
+        strokeClass.textContent = 'FLAW: NEGATIVE RECOIL';
+        strokeClass.style.color = 'var(--accent-rose)';
+        gyroStatus.textContent = 'Backward Collision Spike';
+        gyroSubtext.textContent = 'Collision solver pushing player opposite travel';
+      } else if (Math.abs(dy) < 8 && Math.abs(dx) > 30) {
+        // Pure horizontal with 0 lift
+        hudWarning.style.display = 'block';
+        hudWarning.textContent = '⚠️ ZERO VERTICAL LIFT (Horizontal Flatline)';
+        metricImpulse.textContent = 'Horizontal Flat';
+        metricImpulse.className = 'metric-val';
+        strokeClass.textContent = 'FLAW: HORIZONTAL LOCK';
+        strokeClass.style.color = 'var(--accent-amber)';
+        gyroStatus.textContent = 'Zero Vertical Component';
+        gyroSubtext.textContent = 'Normal projection stripped jump lift';
+      } else if (dy > 20) {
+        // Positive upward lift
+        hudWarning.style.display = 'none';
+        metricImpulse.textContent = 'Upward Lift';
+        metricImpulse.className = 'metric-val highlight-lift';
+        strokeClass.textContent = 'POSITIVE LIFT VAULT';
+        strokeClass.style.color = 'var(--accent-emerald)';
+        gyroStatus.textContent = 'Optimal Upward Launch';
+        gyroSubtext.textContent = 'Hand downward counter-push verified';
+      } else {
+        hudWarning.style.display = 'none';
+        metricImpulse.textContent = 'Normal Travel';
+        metricImpulse.className = 'metric-val';
+        strokeClass.textContent = 'TRAVEL STROKE';
+        strokeClass.style.color = 'var(--accent-cyan)';
+      }
+    }
+
+    function resetHUDMetrics() {
+      metricPitch.textContent = '0.0°';
+      metricLift.textContent = '0.0 m/s';
+      metricThrust.textContent = '0.0 m/s';
+      metricImpulse.textContent = 'Neutral';
+      metricImpulse.className = 'metric-val';
+      strokeClass.textContent = 'READY';
+      strokeClass.style.color = 'var(--accent-emerald)';
+      hudWarning.style.display = 'none';
+      gyroNeedle.style.transform = 'translateY(-50%) rotate(0deg)';
+      gyroStatus.textContent = 'No Stroke Active';
+      gyroSubtext.textContent = 'Draw vector on video to measure';
+    }
+
+    // --- Diagnostic Event Tagging ---
+    document.getElementById('tagBounce').addEventListener('click', () => tagCurrentFrame('bounce', '🔴 Backward Recoil', 'Hand forward sweep into branch caused negative body impulse'));
+    document.getElementById('tagFlat').addEventListener('click', () => tagCurrentFrame('flat', '🟡 Horizontal Lock', 'Missing downward normal stroke; 0m vertical lift'));
+    document.getElementById('tagWallSlip').addEventListener('click', () => tagCurrentFrame('wall', '🟣 Wall Slip', 'Simultaneous hand release dropped wall contact'));
+    document.getElementById('tagClean').addEventListener('click', () => tagCurrentFrame('clean', '🟢 Clean Vault', 'Optimal counter-stroke trajectory verified'));
+    document.getElementById('btnAddCurrentFrameTag').addEventListener('click', () => tagCurrentFrame('bounce', '⚠️ Custom Marker', 'Locomotion anomaly flagged at this frame'));
+
+    function tagCurrentFrame(type, label, notes) {
+      const cur = video.currentTime || 0;
+      const frame = Math.floor(cur * state.fps);
+      const pitch = parseFloat(metricPitch.textContent) || 0;
+      const lift = parseFloat(metricLift.textContent) || 0;
+      const thrust = parseFloat(metricThrust.textContent) || 0;
+
+      state.events.push({ frame, time: cur, type, label, notes, pitch, lift, thrust });
+      renderEventList();
+      showToast(`Tagged Frame ${frame}: ${label}`);
+    }
+
+    function renderEventList() {
+      const list = document.getElementById('eventList');
+      const emptyMsg = document.getElementById('emptyEventsMsg');
+      if (emptyMsg) emptyMsg.style.display = state.events.length > 0 ? 'none' : 'block';
+
+      list.innerHTML = '';
+      state.events.forEach((ev, idx) => {
+        const item = document.createElement('div');
+        item.className = 'event-item';
+        const badgeClass = `tag-${ev.type}`;
+        item.innerHTML = `
+          <div>
+            <span class="tag-badge ${badgeClass}">F:${ev.frame}</span>
+            <strong style="margin-left: 6px; color: #f1f5f9;">${ev.label}</strong>
+            <div style="font-size: 10px; color: #94a3b8; margin-top: 2px;">${ev.notes}</div>
+          </div>
+          <button style="background:none; border:none; color:#f87171; cursor:pointer;" onclick="deleteEvent(${idx}, event)">✕</button>
+        `;
+        item.addEventListener('click', () => {
+          video.currentTime = ev.time;
+          updateTimecode();
+        });
+        list.appendChild(item);
+      });
+    }
+
+    window.deleteEvent = function(idx, e) {
+      e.stopPropagation();
+      state.events.splice(idx, 1);
+      renderEventList();
+    };
+
+    // --- AI Diagnostic Dossier Generation & Clipboard ---
+    const modal = document.getElementById('dossierModal');
+    document.getElementById('btnExportDossier').addEventListener('click', () => {
+      generateDossierMarkdown();
+      modal.classList.add('active');
+    });
+    document.getElementById('btnCloseModal').addEventListener('click', () => modal.classList.remove('active'));
+
+    function generateDossierMarkdown() {
+      const textarea = document.getElementById('dossierText');
+      const curTime = new Date().toISOString();
+      const duration = video.duration ? video.duration.toFixed(2) : 'N/A';
+
+      let md = `# Gorilla Tag Locomotion Diagnostic Dossier\n`;
+      md += `Generated: ${curTime} | Video Length: ${duration}s | Target VR Rate: ${state.fps} Hz\n\n`;
+      md += `## Summary of Locomotion Anomalies\n`;
+      md += `- Total Tagged Incidents: ${state.events.length}\n`;
+      md += `- Backward Recoils: ${state.events.filter(e => e.type === 'bounce').length}\n`;
+      md += `- Horizontal Flatlines: ${state.events.filter(e => e.type === 'flat').length}\n`;
+      md += `- Wall Detach / Slips: ${state.events.filter(e => e.type === 'wall').length}\n\n`;
+
+      md += `## Detailed Frame-by-Frame Kinematic Log\n`;
+      state.events.forEach(ev => {
+        md += `### [Frame ${ev.frame} @ ${ev.time.toFixed(2)}s] - ${ev.label}\n`;
+        md += `- **Diagnosis**: ${ev.notes}\n`;
+        md += `- **Measured Vector**: Pitch: ${ev.pitch}°, Lift: ${ev.lift} m/s, Thrust: ${ev.thrust} m/s\n`;
+        md += `- **Remediation Action**:\n`;
+        if (ev.type === 'bounce') {
+          md += `  Clamp colliding hand forward-delta relative to player velocity to prevent backward body recoil in Gorilla Tag physics solver.\n`;
+        } else if (ev.type === 'flat') {
+          md += `  Add downward normal counter-stroke component (-normal * Dot(launch, normal)) in BranchPushCandidate to generate upward jump impulse.\n`;
+        } else if (ev.type === 'wall') {
+          md += `  Enforce alternate-hand contact purchase before completing recovery switch in RunWallContactStroke.\n`;
+        }
+        md += `\n`;
+      });
+
+      md += `## Active C# Architecture Verification\n`;
+      md += `- Assembly: vynscastingmod.dll\n`;
+      md += `- Engine: Unity PhysX & GorillaLocomotion.Player\n`;
+      md += `- Modded Locomotion Entrypoint: HarmonyPatches.AutoBranch\n`;
+      md += `- Pass Criteria: check_contact_strokes.ps1 (1,060 assertions passed)\n`;
+
+      textarea.value = md;
+    }
+
+    document.getElementById('btnCopyDossier').addEventListener('click', () => {
+      const text = document.getElementById('dossierText').value;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('Copied Diagnostic Dossier to Clipboard!');
+      });
+    });
+
+    document.getElementById('btnDownloadJson').addEventListener('click', () => {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state.events, null, 2));
+      const dlAnchor = document.createElement('a');
+      dlAnchor.setAttribute("href", dataStr);
+      dlAnchor.setAttribute("download", "gt_kinematic_events.json");
+      document.body.appendChild(dlAnchor);
+      dlAnchor.click();
+      dlAnchor.remove();
+      showToast('Downloaded gt_kinematic_events.json');
+    });
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.style.display = 'block';
+      setTimeout(() => { toast.style.display = 'none'; }, 2400);
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,3935 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using BepInEx;
+using GorillaGameModes;
+using GorillaLocomotion;
+using GorillaNetworking;
+using HarmonyLib;
+using Photon.Pun;
+using Tags;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace AstralisMain
+{
+	// Token: 0x02000005 RID: 5
+	[NullableContext(1)]
+	[Nullable(0)]
+	[BepInPlugin("com.Astralis.gorillatag", "Astralis", "1.0.0")]
+	public class Astralis : BaseUnityPlugin
+	{
+		// Token: 0x06000005 RID: 5 RVA: 0x00002092 File Offset: 0x00000292
+		private void OnGameInitialized(object sender, EventArgs e)
+		{
+			Debug.Log(this.moduleIdentifier + ": Astralis loaded.");
+		}
+
+		// Token: 0x06000006 RID: 6 RVA: 0x000020AC File Offset: 0x000002AC
+		private void Start()
+		{
+			Debug.Log(this.moduleIdentifier + ": Astralis loaded.");
+			foreach (object obj in Enum.GetValues(typeof(GTZone)))
+			{
+				GTZone gtzone = (GTZone)obj;
+				bool flag = gtzone != GTZone.none;
+				if (flag)
+				{
+					this.zoneToggles[gtzone] = false;
+				}
+			}
+			Debug.Log(this.moduleIdentifier + ": Start method called.");
+			new Harmony("sigma.ss.casting").PatchAll(Assembly.GetExecutingAssembly());
+			this.assemblyDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+			Debug.Log("Assembly Directory: " + this.assemblyDirectory);
+			this.Header = this.LoadCustomFont(this.assemblyDirectory, "unispace.ttf");
+			this.Header2 = this.LoadCustomFont(this.assemblyDirectory, "Designer.otf");
+			this.Header3 = this.LoadCustomFont(this.assemblyDirectory, "Quicksilver.ttf");
+			this.Header4 = this.LoadCustomFont(this.assemblyDirectory, "Moonrising.ttf");
+			this.Header5 = this.LoadCustomFont(this.assemblyDirectory, "NIXED.ttf");
+			this.Header6 = this.LoadCustomFont(this.assemblyDirectory, "BroncoPersonalUse.ttf");
+			this.Header7 = this.LoadCustomFont(this.assemblyDirectory, "Straw Milky.otf");
+			this.Header8 = this.LoadCustomFont(this.assemblyDirectory, "Nightcore Demo.ttf");
+			this.GorillaTagFont = this.LoadCustomFont(this.assemblyDirectory, "LuckiestGuy-Regular.ttf");
+			bool flag2 = this.GorillaTagFont != null;
+			if (flag2)
+			{
+				this.HeaderOption.Add(this.GorillaTagFont);
+			}
+			bool flag3 = this.HeaderOption != null;
+			if (flag3)
+			{
+				this.HeaderOption.Clear();
+				bool flag4 = this.Header != null;
+				if (flag4)
+				{
+					this.HeaderOption.Add(this.Header);
+				}
+				bool flag5 = this.Header2 != null;
+				if (flag5)
+				{
+					this.HeaderOption.Add(this.Header2);
+				}
+				bool flag6 = this.Header3 != null;
+				if (flag6)
+				{
+					this.HeaderOption.Add(this.Header3);
+				}
+				bool flag7 = this.Header4 != null;
+				if (flag7)
+				{
+					this.HeaderOption.Add(this.Header4);
+				}
+				bool flag8 = this.Header5 != null;
+				if (flag8)
+				{
+					this.HeaderOption.Add(this.Header5);
+				}
+				bool flag9 = this.Header6 != null;
+				if (flag9)
+				{
+					this.HeaderOption.Add(this.Header6);
+				}
+				bool flag10 = this.Header7 != null;
+				if (flag10)
+				{
+					this.HeaderOption.Add(this.Header7);
+				}
+				bool flag11 = this.Header8 != null;
+				if (flag11)
+				{
+					this.HeaderOption.Add(this.Header8);
+				}
+				Debug.Log(this.moduleIdentifier + ": Loaded " + this.HeaderOption.Count.ToString() + " fonts");
+			}
+		}
+
+		// Token: 0x06000007 RID: 7 RVA: 0x000023FC File Offset: 0x000005FC
+		private void GetCamera()
+		{
+			this.camera = new GameObject("Caster").AddComponent<Camera>();
+			GameObject gameObject = GameObject.Find("Third Person Camera");
+			bool flag = gameObject != null;
+			if (flag)
+			{
+				gameObject.SetActive(false);
+			}
+			this.camera.cameraType = CameraType.Preview;
+			this.camera.depth = 2f;
+		}
+
+		// Token: 0x06000008 RID: 8 RVA: 0x00002460 File Offset: 0x00000660
+		private void LateUpdate()
+		{
+			bool flag = this.camera == null;
+			if (flag)
+			{
+				this.GetCamera();
+			}
+			bool flag2 = this.playa == null;
+			if (flag2)
+			{
+				this.playa = GorillaTagger.Instance.offlineVRRig;
+			}
+			bool flag3 = this.camera == null || this.playa == null;
+			if (!flag3)
+			{
+				PhotonNetworkController.Instance.disableAFKKick = true;
+				bool flag4 = !this.dosmartCasting;
+				if (flag4)
+				{
+					bool flag5 = Camera.main == null;
+					if (flag5)
+					{
+						return;
+					}
+					Quaternion quaternion = Camera.main.transform.rotation;
+					Vector3 vector = Camera.main.transform.position - Camera.main.transform.forward * this.headdistance * this.playa.scaleFactor;
+					vector += quaternion * new Vector3(this.xOffset, this.yOffset, 0f);
+					bool flag6 = this.playa != null && this.playa.headMesh != null;
+					if (flag6)
+					{
+						vector = this.playa.headMesh.transform.position - this.playa.transform.forward * this.headdistance * this.playa.scaleFactor;
+						bool flag7 = this.lockheadroll;
+						if (flag7)
+						{
+							quaternion = this.playa.transform.rotation;
+							bool flag8 = this.lockheadrollexceptforY;
+							if (flag8)
+							{
+								Vector3 eulerAngles = this.playa.transform.rotation.eulerAngles;
+								quaternion = Quaternion.Euler(this.playa.headMesh.transform.rotation.eulerAngles.x, eulerAngles.y, eulerAngles.z);
+							}
+						}
+						else
+						{
+							this.lockheadrollexceptforY = false;
+							quaternion = this.playa.headMesh.transform.rotation;
+						}
+						vector = this.playa.headMesh.transform.position - quaternion * Vector3.forward * this.headdistance * this.playa.scaleFactor;
+						vector += quaternion * new Vector3(this.xOffset, this.yOffset, 0f);
+						bool flag9 = this.lockRotationToHead;
+						if (flag9)
+						{
+							this.camera.transform.position = Vector3.Lerp(this.camera.transform.position, vector, this.smoothing);
+							this.camera.transform.rotation = Quaternion.Lerp(this.camera.transform.rotation, quaternion, this.rotSmoothing);
+						}
+						else
+						{
+							Vector3 eulerAngles2 = quaternion.eulerAngles;
+							float y = Mathf.LerpAngle(this.camera.transform.eulerAngles.y, eulerAngles2.y, 0.2f);
+							Quaternion b = Quaternion.Euler(eulerAngles2.x, y, eulerAngles2.z);
+							this.camera.transform.position = Vector3.Lerp(this.camera.transform.position, vector, this.smoothing);
+							this.camera.transform.rotation = Quaternion.Lerp(this.camera.transform.rotation, b, this.rotSmoothing);
+						}
+					}
+					bool flag10 = GorillaParent.instance == null || GorillaParent.instance.vrrigs == null;
+					if (flag10)
+					{
+						return;
+					}
+					this.rigs = GorillaParent.instance.vrrigs.ToArray();
+					bool flag11 = this.rigs == null;
+					if (flag11)
+					{
+						return;
+					}
+					Quaternion rotation = this.camera.transform.rotation;
+					Vector3 vector2 = vector;
+					bool flag12 = this.playa != GorillaTagger.Instance.offlineVRRig && this.playa != null;
+					if (flag12)
+					{
+						Vector3 b2 = this.camera.transform.position;
+						b2 = vector2;
+						bool flag13 = this.lockRotationToHead;
+						if (flag13)
+						{
+							this.camera.transform.position = Vector3.Lerp(this.camera.transform.position, b2, this.smoothing);
+							this.camera.transform.rotation = Quaternion.Lerp(this.camera.transform.rotation, quaternion, this.rotSmoothing);
+						}
+						else
+						{
+							Vector3 eulerAngles3 = quaternion.eulerAngles;
+							float y2 = Mathf.LerpAngle(this.camera.transform.eulerAngles.y, eulerAngles3.y, 0.2f);
+							Quaternion b3 = Quaternion.Euler(eulerAngles3.x, y2, eulerAngles3.z);
+							this.camera.transform.position = Vector3.Lerp(this.camera.transform.position, b2, this.smoothing);
+							this.camera.transform.rotation = Quaternion.Lerp(this.camera.transform.rotation, b3, this.rotSmoothing);
+						}
+					}
+					this.camera.transform.position = Vector3.Lerp(this.camera.transform.position, vector2, this.smoothing);
+					this.camera.transform.rotation = Quaternion.Lerp(this.camera.transform.rotation, rotation, 1f - (0.5f + this.rotSmoothing / 2f));
+					bool flag14 = this.riglerping != this.lerping;
+					if (flag14)
+					{
+						foreach (VRRig vrrig in this.rigs)
+						{
+							bool flag15 = vrrig != GorillaTagger.Instance.offlineVRRig;
+							if (flag15)
+							{
+								vrrig.lerpValueBody = GorillaTagger.Instance.offlineVRRig.lerpValueBody * this.lerping;
+								vrrig.lerpValueFingers = GorillaTagger.Instance.offlineVRRig.lerpValueFingers * this.lerping;
+							}
+						}
+						this.riglerping = this.lerping;
+					}
+					this.camera.nearClipPlane = this.nearClip;
+					this.camera.fieldOfView = this.fieldOfView;
+					this.Input();
+				}
+				bool flag16 = this.dosmartCasting;
+				if (flag16)
+				{
+					bool flag17 = this.camera == null || this.currentSpectatedPlayer == null;
+					if (!flag17)
+					{
+						PhotonNetworkController.Instance.disableAFKKick = true;
+						this.UpdateCameraPosition();
+						this.camera.nearClipPlane = this.nearClip;
+						this.camera.fieldOfView = this.fieldOfView;
+					}
+				}
+			}
+		}
+
+		// Token: 0x06000009 RID: 9 RVA: 0x00002B80 File Offset: 0x00000D80
+		private void NameTag()
+		{
+			foreach (VRRig vrrig in GorillaParent.instance.vrrigs)
+			{
+				bool flag = vrrig != null && !vrrig.isOfflineVRRig;
+				if (flag)
+				{
+					bool flag2 = !vrrig.mainSkin.material.name.Contains("gorilla_body(Clone) (Instance)");
+					if (flag2)
+					{
+						new Color(1f, 0.1f, 0f);
+					}
+					else
+					{
+						Color color = vrrig.mainSkin.material.color;
+					}
+					GameObject gameObject = new GameObject("blehh");
+					TextMeshPro textMeshPro = gameObject.AddComponent<TextMeshPro>();
+					gameObject.transform.SetParent(vrrig.transform);
+					gameObject.transform.localPosition = Vector3.up * 0.3675f;
+					textMeshPro.text = getplayer.ReachForName(vrrig).NickName;
+					textMeshPro.alignment = TextAlignmentOptions.Center;
+					textMeshPro.color = vrrig.playerColor;
+					bool isPlaying = this.playa.lavaParticleSystem.isPlaying;
+					if (isPlaying)
+					{
+						textMeshPro.color = new Color(0.9f, 0.33f, 0f, 1f);
+					}
+					bool isPlaying2 = this.playa.rockParticleSystem.isPlaying;
+					if (isPlaying2)
+					{
+						textMeshPro.color = new Color(0.7f, 0f, 0f, 1f);
+					}
+					textMeshPro.fontStyle = (FontStyles.Bold | FontStyles.Italic);
+					textMeshPro.fontSize = this.Fontsize * vrrig.scaleFactor;
+					textMeshPro.font = this.fontSelected;
+					gameObject.transform.LookAt(this.camera.transform.position + this.camera.transform.forward * 1000f);
+					Object.Destroy(gameObject, Time.deltaTime);
+				}
+			}
+		}
+
+		// Token: 0x0600000A RID: 10 RVA: 0x00002DAC File Offset: 0x00000FAC
+		private void Input()
+		{
+			bool wasPressedThisFrame = Keyboard.current.digit1Key.wasPressedThisFrame;
+			if (wasPressedThisFrame)
+			{
+				this.SelectTarget(0);
+			}
+			bool wasPressedThisFrame2 = Keyboard.current.digit2Key.wasPressedThisFrame;
+			if (wasPressedThisFrame2)
+			{
+				this.SelectTarget(1);
+			}
+			bool wasPressedThisFrame3 = Keyboard.current.digit3Key.wasPressedThisFrame;
+			if (wasPressedThisFrame3)
+			{
+				this.SelectTarget(2);
+			}
+			bool wasPressedThisFrame4 = Keyboard.current.digit4Key.wasPressedThisFrame;
+			if (wasPressedThisFrame4)
+			{
+				this.SelectTarget(3);
+			}
+			bool wasPressedThisFrame5 = Keyboard.current.digit5Key.wasPressedThisFrame;
+			if (wasPressedThisFrame5)
+			{
+				this.SelectTarget(4);
+			}
+			bool wasPressedThisFrame6 = Keyboard.current.digit6Key.wasPressedThisFrame;
+			if (wasPressedThisFrame6)
+			{
+				this.SelectTarget(5);
+			}
+			bool wasPressedThisFrame7 = Keyboard.current.digit7Key.wasPressedThisFrame;
+			if (wasPressedThisFrame7)
+			{
+				this.SelectTarget(6);
+			}
+			bool wasPressedThisFrame8 = Keyboard.current.digit8Key.wasPressedThisFrame;
+			if (wasPressedThisFrame8)
+			{
+				this.SelectTarget(7);
+			}
+			bool wasPressedThisFrame9 = Keyboard.current.digit9Key.wasPressedThisFrame;
+			if (wasPressedThisFrame9)
+			{
+				this.SelectTarget(8);
+			}
+			bool wasd = this.Wasd;
+			if (wasd)
+			{
+				this.wasd();
+			}
+		}
+
+		// Token: 0x0600000B RID: 11 RVA: 0x00002EE0 File Offset: 0x000010E0
+		private void SelectTarget(int index)
+		{
+			bool flag = index >= 0 && index < this.rigs.Length;
+			if (flag)
+			{
+				this.playa = this.rigs[index];
+			}
+		}
+
+		// Token: 0x0600000C RID: 12 RVA: 0x00002F14 File Offset: 0x00001114
+		private void OnGUI()
+		{
+			bool flag = this.showGUI;
+			if (flag)
+			{
+				this.SettingsButton();
+				this.Load_SaveSettingsButton();
+				this.MicButton();
+			}
+			this.DrawPlayerInspectWindows();
+			bool flag2 = this.openconsole;
+			if (flag2)
+			{
+				GUI.backgroundColor = new Color(this.bgRed / 255f, this.bgGreen / 255f, this.bgBlue / 255f, 1f);
+				GUI.contentColor = Color.white;
+				this.windowRect = GUI.Window(0, this.windowRect, new GUI.WindowFunction(this.DrawWindow), "Nerd Console");
+			}
+		}
+
+		// Token: 0x0600000D RID: 13 RVA: 0x00002FB8 File Offset: 0x000011B8
+		public Astralis()
+		{
+			this.currentSaveWidth = 48f;
+			this.targetSaveWidth = 48f;
+			this.currentSaveFontSize = 12f;
+			this.targetSaveFontSize = 24f;
+			this.saveAnimationSpeed = 10f;
+			this.currentFontSize = 12f;
+			this.targetFontSize = 24f;
+			this.currentWidth = 48f;
+			this.targetWidth = 48f;
+			this.animationSpeed = 10f;
+			this.previousHeaddistance = -1f;
+			this.closestWallPoint = Vector3.zero;
+			this.closestWallNormal = Vector3.zero;
+			this.wallrepositioning = true;
+			this.wallcheckdistance = 5f;
+			this.tiltToInfected = true;
+			this.cameraSmoothFactor = 3f;
+			this.minSpectateTime = 10f;
+			this.movementCheckInterval = 0.3f;
+			this.movementThreshold = 0.2f;
+			this.infectedDistanceThreshold = 10f;
+			this.followSpeedMin = 1f;
+			this.cameraDistance = 3f;
+			this.cameraHeightOffset = 1f;
+			this.cameraWallRepositionDistance = 95f;
+			this.cameraInfectedDistance = 9f;
+			this.maxPoints = 10;
+			this.predictionSteps = 20;
+			this.timeStep = 0.07f;
+			this.gravity = -9.81f;
+			this.playerTrajectories = new Dictionary<VRRig, LineRenderer>();
+			this.preds3Left = new Dictionary<VRRig, float>();
+			this.preds4Left = new Dictionary<VRRig, int>();
+			this.preds3Right = new Dictionary<VRRig, float>();
+			this.preds4Right = new Dictionary<VRRig, int>();
+			this.averagePreds = new Dictionary<VRRig, float>();
+			this.maxPreds = new Dictionary<VRRig, float>();
+			this.maxJumpSpeed = new Dictionary<VRRig, float>();
+			this.jumpMultiplier = new Dictionary<VRRig, float>();
+			this.leftHandPositions = new Dictionary<VRRig, Vector3>();
+			this.leftHandRadii = new Dictionary<VRRig, float>();
+			this.leftHandCollisions = new Dictionary<VRRig, bool>();
+			this.rightHandPositions = new Dictionary<VRRig, Vector3>();
+			this.rightHandRadii = new Dictionary<VRRig, float>();
+			this.rightHandCollisions = new Dictionary<VRRig, bool>();
+			this.leftHandSpheres = new Dictionary<VRRig, GameObject>();
+			this.rightHandSpheres = new Dictionary<VRRig, GameObject>();
+			this.HeaderOption = new List<TMP_FontAsset>();
+			this.handspheresize = 2f;
+			this.Fontsize = 1.95f;
+			this.velocityLines = new Dictionary<VRRig, LineRenderer>();
+			this.wasdSpeed = 7.5f;
+			this.previousPositions = new Dictionary<VRRig, Vector3>();
+			this.previousLeftHandPositions = new Dictionary<VRRig, Vector3>();
+			this.previousRightHandPositions = new Dictionary<VRRig, Vector3>();
+			this.Velocity = new Dictionary<VRRig, Vector3>();
+			this.LeftHandVelocity = new Dictionary<VRRig, Vector3>();
+			this.RightHandVelocity = new Dictionary<VRRig, Vector3>();
+			this.playerScrollPositions = new Dictionary<int, Vector2>();
+			this.playerInfectedStatus = new Dictionary<VRRig, bool>();
+			this.playerInfo = new Dictionary<VRRig, Astralis.PlayerData>();
+			this.playerInspectWindows = new Dictionary<int, Rect>();
+			this.playerInspectOpen = new Dictionary<int, bool>();
+			this.zoneToggles = new Dictionary<GTZone, bool>();
+			this.gamemodeToggles = new Dictionary<GameModeType, bool>();
+			this.bgRed = 100f;
+			this.bgBlue = 185f;
+			this.moduleIdentifier = "Astralis";
+			this.logs = new List<string>();
+			this.debugLogVariables = new Dictionary<string, string>();
+			this.scrollPosition2 = Vector2.zero;
+			this.currentPage = "CameraSettings";
+			this.windowRect = new Rect(100f, 100f, 600f, 400f);
+			this.cameraPositionOffset = new Vector3(0f, 0.1f, 0f);
+			this.nearClip = 0.01f;
+			this.rotSmoothing = 0.1f;
+			this.fieldOfView = 90f;
+			this.lerping = 1f;
+			this.Room = "";
+			this.headdistance = 1.6f;
+			this.smoothing = 0.1f;
+			this.xOffset = 0f;
+			this.yOffset = 0f;
+			this.fastJumpLimit = 8.5f;
+			this.fastJumpMultiplier = 1.3f;
+			this.slowJumpLimit = 6.5f;
+			this.slowJumpMultiplier = 1.1f;
+			this.maxJumpSpeed = new Dictionary<VRRig, float>();
+			this.jumpMultiplier = new Dictionary<VRRig, float>();
+			this.leftHandCollisions = new Dictionary<VRRig, bool>();
+			this.rightHandCollisions = new Dictionary<VRRig, bool>();
+			this.recalculatepreds = new Dictionary<VRRig, bool>();
+			this.preds1Left = new Dictionary<VRRig, float>();
+			this.preds1Right = new Dictionary<VRRig, float>();
+			this.preds2Left = new Dictionary<VRRig, float>();
+			this.preds2Right = new Dictionary<VRRig, float>();
+			this.preds3Left = new Dictionary<VRRig, float>();
+			this.preds3Right = new Dictionary<VRRig, float>();
+			this.preds4Left = new Dictionary<VRRig, int>();
+			this.preds4Right = new Dictionary<VRRig, int>();
+			this.preds5 = new Dictionary<VRRig, float>();
+			this.averagePreds = new Dictionary<VRRig, float>();
+			this.maxPreds = new Dictionary<VRRig, float>();
+			this.playerTrajectories = new Dictionary<VRRig, LineRenderer>();
+			this.pastPositions = new Dictionary<VRRig, List<Vector3>>();
+		}
+
+		// Token: 0x0600000E RID: 14 RVA: 0x00003494 File Offset: 0x00001694
+		private void Update()
+		{
+			this.SmoothRig();
+			this.MicOnOff();
+			this.Speed();
+			this.PlayerInfo();
+			this.smartCasting();
+			bool drawTrajectory = this.DrawTrajectory;
+			if (drawTrajectory)
+			{
+				this.DrawTrajectory_();
+			}
+			else
+			{
+				bool flag = (!this.DrawTrajectory || !PhotonNetwork.InRoom) && PhotonNetwork.InRoom;
+				if (flag)
+				{
+					foreach (LineRenderer lineRenderer in this.playerTrajectories.Values)
+					{
+						Object.Destroy(lineRenderer.gameObject);
+					}
+					this.playerTrajectories.Clear();
+				}
+			}
+			this.GetVelocities();
+			this.WasLeftHandColliding();
+			this.WasRightHandColliding();
+			this.UpdatePlayerInfectedStatus();
+			this.CheckGamemode();
+			this.EstimatePredictions();
+			bool flag2 = this.handspheres && this.leftHandPositions.Count > 0 && this.rightHandPositions.Count > 0;
+			if (flag2)
+			{
+				this.RenderHandSpheres();
+			}
+			else
+			{
+				bool flag3 = !this.handspheres || !PhotonNetwork.InRoom;
+				if (flag3)
+				{
+					foreach (GameObject obj in this.leftHandSpheres.Values)
+					{
+						Object.Destroy(obj);
+					}
+					this.leftHandSpheres.Clear();
+					foreach (GameObject obj2 in this.rightHandSpheres.Values)
+					{
+						Object.Destroy(obj2);
+					}
+					this.rightHandSpheres.Clear();
+				}
+			}
+			bool instantaneousVelocityLines = this.InstantaneousVelocityLines;
+			if (instantaneousVelocityLines)
+			{
+				this.DrawInstantaneousVelocity();
+			}
+			else
+			{
+				bool flag4 = (!this.InstantaneousVelocityLines || !PhotonNetwork.InRoom) && PhotonNetwork.InRoom;
+				if (flag4)
+				{
+					foreach (LineRenderer lineRenderer2 in this.velocityLines.Values)
+					{
+						Object.Destroy(lineRenderer2.gameObject);
+					}
+					this.velocityLines.Clear();
+				}
+			}
+			bool flag5 = this.nametags;
+			if (flag5)
+			{
+				this.NameTag();
+			}
+			bool flag6 = this.wallrepositioning;
+			if (flag6)
+			{
+				this.SmartCastingWallCheck();
+			}
+			this.FirstPersonToOriginalVariables();
+			bool wasPressedThisFrame = Keyboard.current.rightShiftKey.wasPressedThisFrame;
+			if (wasPressedThisFrame)
+			{
+				this.showGUI = !this.showGUI;
+				this.ToggleMenuObjects();
+			}
+			bool flag7 = this.logoImage == null;
+			if (flag7)
+			{
+				this.CreateLogo();
+			}
+			bool flag8 = this.blurObject == null;
+			if (flag8)
+			{
+				this.CreateBlurEffect();
+			}
+			bool flag9 = this.backgroundTexture == null;
+			if (flag9)
+			{
+				this.SetBackgroundTexture();
+			}
+			bool flag10 = this.SettingsIconImage == null;
+			if (flag10)
+			{
+				this.CreateSettingsIcon();
+			}
+			bool flag11 = this.LoadSetsImage == null;
+			if (flag11)
+			{
+				this.CreateLoadSaveSettingsIcon();
+			}
+		}
+
+		// Token: 0x0600000F RID: 15 RVA: 0x00003808 File Offset: 0x00001A08
+		private void DrawInstantaneousVelocity()
+		{
+			bool inRoom = PhotonNetwork.InRoom;
+			if (inRoom)
+			{
+				foreach (KeyValuePair<VRRig, Astralis.PlayerData> keyValuePair in this.playerInfo)
+				{
+					VRRig key = keyValuePair.Key;
+					Vector3 a = keyValuePair.Value.position;
+					Vector3 velocity = keyValuePair.Value.velocity;
+					float scaleFactor = key.scaleFactor;
+					float d = velocity.magnitude / 3.33f;
+					Vector3 vector = a + velocity.normalized * d;
+					bool flag = !this.velocityLines.ContainsKey(key);
+					if (flag)
+					{
+						LineRenderer value = this.CreateLineRenderer(key);
+						this.velocityLines[key] = value;
+					}
+					LineRenderer lineRenderer = this.velocityLines[key];
+					lineRenderer.SetPosition(0, a);
+					lineRenderer.SetPosition(1, vector);
+				}
+			}
+		}
+
+		// Token: 0x06000010 RID: 16 RVA: 0x00003914 File Offset: 0x00001B14
+		private void DrawAnticheatSettings()
+		{
+			GUILayout.Space(20f);
+			GUILayout.Label("<size=20>AntiCheat Settings</size>", new GUIStyle(GUI.skin.label)
+			{
+				alignment = TextAnchor.MiddleCenter,
+				richText = true,
+				fontSize = 20,
+				normal = 
+				{
+					textColor = Color.white
+				}
+			}, new GUILayoutOption[]
+			{
+				GUILayout.ExpandWidth(true)
+			});
+			GUILayout.Space(20f);
+			this.DrawToggle("<size=16>Draw Instantaneous Velocity</size>", ref this.InstantaneousVelocityLines);
+			GUILayout.Space(10f);
+			this.DrawToggle("<size=16>Draw Hand Spheres</size>", ref this.handspheres);
+			GUILayout.Space(10f);
+			this.DrawToggle("<size=16>Draw Trajectory</size>", ref this.DrawTrajectory);
+			bool drawTrajectory = this.DrawTrajectory;
+			if (drawTrajectory)
+			{
+				GUILayout.Space(5f);
+				float num = MathF.Round((float)this.maxPoints);
+				this.DrawSlider("<size=12>Max Points</size>", ref num, 1f, 10f);
+				this.maxPoints = (int)num;
+				GUILayout.Space(5f);
+				float num2 = MathF.Round((float)this.predictionSteps);
+				this.DrawSlider("<size=12>Trajectory Steps</size>", ref num2, 10f, 30f);
+				this.predictionSteps = (int)num2;
+				GUILayout.Space(5f);
+				this.DrawSlider("<size=12>Time Between Points</size>", ref this.timeStep, 0.05f, 0.5f);
+			}
+		}
+
+		// Token: 0x06000011 RID: 17 RVA: 0x00003A80 File Offset: 0x00001C80
+		private LineRenderer CreateLineRenderer(VRRig vrrig)
+		{
+			LineRenderer lineRenderer = new GameObject("VelocityLine_" + vrrig.playerNameVisible).AddComponent<LineRenderer>();
+			lineRenderer.startWidth = 0.02f;
+			lineRenderer.endWidth = 0.02f;
+			lineRenderer.positionCount = 2;
+			lineRenderer.material = new Material(Shader.Find("Sprites/Default"));
+			lineRenderer.startColor = Color.white;
+			lineRenderer.endColor = Color.white;
+			lineRenderer.gameObject.layer = LayerMask.NameToLayer("VelocityLayer");
+			return lineRenderer;
+		}
+
+		// Token: 0x06000012 RID: 18 RVA: 0x00003B14 File Offset: 0x00001D14
+		private float InterpolatedInfectedJumpMultiplier(int infectedCount)
+		{
+			bool flag = GameMode.ParticipatingPlayers.Count < 2;
+			float result;
+			if (flag)
+			{
+				result = this.fastJumpMultiplier;
+			}
+			else
+			{
+				result = (this.fastJumpMultiplier - this.slowJumpMultiplier) / (float)(GameMode.ParticipatingPlayers.Count - 1) * (float)(GameMode.ParticipatingPlayers.Count - infectedCount) + this.slowJumpMultiplier;
+			}
+			return result;
+		}
+
+		// Token: 0x06000013 RID: 19 RVA: 0x00003B78 File Offset: 0x00001D78
+		private float InterpolatedInfectedJumpSpeed(int infectedCount)
+		{
+			bool flag = GameMode.ParticipatingPlayers.Count < 2;
+			float result;
+			if (flag)
+			{
+				result = this.fastJumpLimit;
+			}
+			else
+			{
+				result = (this.fastJumpLimit - this.slowJumpLimit) / (float)(GameMode.ParticipatingPlayers.Count - 1) * (float)(GameMode.ParticipatingPlayers.Count - infectedCount) + this.slowJumpLimit;
+			}
+			return result;
+		}
+
+		// Token: 0x06000014 RID: 20 RVA: 0x00003BDC File Offset: 0x00001DDC
+		private float InterpolatedNoobJumpMultiplier(int infectedCount)
+		{
+			bool flag = GameMode.ParticipatingPlayers.Count < 2;
+			float result;
+			if (flag)
+			{
+				result = this.slowJumpMultiplier;
+			}
+			else
+			{
+				result = (this.fastJumpMultiplier - this.slowJumpMultiplier) / (float)(GameMode.ParticipatingPlayers.Count - 1) * (float)(infectedCount - 1) * 0.9f + this.slowJumpMultiplier;
+			}
+			return result;
+		}
+
+		// Token: 0x06000015 RID: 21 RVA: 0x00003C3C File Offset: 0x00001E3C
+		private float InterpolatedNoobJumpSpeed(int infectedCount)
+		{
+			bool flag = GameMode.ParticipatingPlayers.Count < 2;
+			float result;
+			if (flag)
+			{
+				result = this.slowJumpLimit;
+			}
+			else
+			{
+				result = (this.fastJumpLimit - this.fastJumpLimit) / (float)(GameMode.ParticipatingPlayers.Count - 1) * (float)(infectedCount - 1) * 0.9f + this.slowJumpLimit;
+			}
+			return result;
+		}
+
+		// Token: 0x06000016 RID: 22 RVA: 0x00003C9C File Offset: 0x00001E9C
+		private void Speed()
+		{
+			bool inRoom = PhotonNetwork.InRoom;
+			if (inRoom)
+			{
+				foreach (KeyValuePair<VRRig, bool> keyValuePair in this.playerInfectedStatus)
+				{
+					VRRig key = keyValuePair.Key;
+					bool value = keyValuePair.Value;
+					bool flag = key != null;
+					if (flag)
+					{
+						bool flag2 = this.isInfection;
+						if (flag2)
+						{
+							bool flag3 = !this.maxJumpSpeed.ContainsKey(key);
+							if (flag3)
+							{
+								this.maxJumpSpeed[key] = this.slowJumpLimit;
+							}
+							bool flag4 = !this.jumpMultiplier.ContainsKey(key);
+							if (flag4)
+							{
+								this.jumpMultiplier[key] = this.slowJumpMultiplier;
+							}
+							bool flag5 = GameMode.ParticipatingPlayers.Count < 4;
+							if (flag5)
+							{
+								bool flag6 = value;
+								if (flag6)
+								{
+									this.maxJumpSpeed[key] = this.fastJumpLimit;
+									this.jumpMultiplier[key] = this.fastJumpMultiplier;
+								}
+								else
+								{
+									this.maxJumpSpeed[key] = this.slowJumpLimit;
+									this.jumpMultiplier[key] = this.slowJumpMultiplier;
+								}
+							}
+							bool flag7 = this.infectedCount == 10;
+							if (flag7)
+							{
+								this.maxJumpSpeed[key] = this.slowJumpLimit;
+								this.jumpMultiplier[key] = this.slowJumpMultiplier;
+							}
+							else
+							{
+								bool flag8 = value;
+								if (flag8)
+								{
+									this.maxJumpSpeed[key] = this.InterpolatedInfectedJumpSpeed(this.infectedCount);
+									this.jumpMultiplier[key] = this.InterpolatedInfectedJumpMultiplier(this.infectedCount);
+								}
+								else
+								{
+									this.maxJumpSpeed[key] = this.InterpolatedNoobJumpSpeed(this.infectedCount);
+									this.jumpMultiplier[key] = this.InterpolatedNoobJumpMultiplier(this.infectedCount);
+								}
+							}
+						}
+						bool flag9 = !this.isInfection;
+						if (flag9)
+						{
+							this.maxJumpSpeed[key] = this.slowJumpLimit;
+							this.jumpMultiplier[key] = this.slowJumpMultiplier;
+						}
+					}
+				}
+			}
+		}
+
+		// Token: 0x06000017 RID: 23 RVA: 0x00003EE8 File Offset: 0x000020E8
+		private VRRig FindVRRigForNetPlayer(NetPlayer netPlayer)
+		{
+			foreach (VRRig vrrig in GorillaParent.instance.vrrigs)
+			{
+				bool flag = vrrig.OwningNetPlayer != null && vrrig.OwningNetPlayer.ActorNumber == netPlayer.ActorNumber;
+				if (flag)
+				{
+					return vrrig;
+				}
+			}
+			return null;
+		}
+
+		// Token: 0x06000018 RID: 24 RVA: 0x00003F6C File Offset: 0x0000216C
+		private void DrawWindow(int windowID)
+		{
+			GUILayout.Space(10f);
+			GUILayout.BeginHorizontal(Array.Empty<GUILayoutOption>());
+			bool flag = GUILayout.Button("Camera Settings", Array.Empty<GUILayoutOption>());
+			if (flag)
+			{
+				this.currentPage = "CameraSettings";
+			}
+			bool flag2 = GUILayout.Button("GUI Settings", Array.Empty<GUILayoutOption>());
+			if (flag2)
+			{
+				this.currentPage = "GUISettings";
+			}
+			bool flag3 = GUILayout.Button("Player", Array.Empty<GUILayoutOption>());
+			if (flag3)
+			{
+				this.currentPage = "Players";
+			}
+			bool flag4 = GUILayout.Button("Anticheat Settings", Array.Empty<GUILayoutOption>());
+			if (flag4)
+			{
+				this.currentPage = "AnticheatSettings";
+			}
+			bool flag5 = GUILayout.Button("Logs", Array.Empty<GUILayoutOption>());
+			if (flag5)
+			{
+				this.currentPage = "Logs";
+			}
+			bool flag6 = GUILayout.Button("Save Settings", Array.Empty<GUILayoutOption>());
+			if (flag6)
+			{
+				this.currentPage = "SaveSettings";
+			}
+			bool flag7 = GUILayout.Button("Info", Array.Empty<GUILayoutOption>());
+			if (flag7)
+			{
+				this.currentPage = "Info";
+			}
+			GUILayout.EndHorizontal();
+			this.scrollPosition = GUILayout.BeginScrollView(this.scrollPosition, new GUILayoutOption[]
+			{
+				GUILayout.Width(this.windowRect.width - 20f),
+				GUILayout.Height(this.windowRect.height - 70f)
+			});
+			bool flag8 = this.currentPage == "CameraSettings";
+			if (flag8)
+			{
+				this.DrawCameraSettings();
+			}
+			else
+			{
+				bool flag9 = this.currentPage == "GUISettings";
+				if (flag9)
+				{
+					this.DrawGUISettings();
+				}
+				else
+				{
+					bool flag10 = this.currentPage == "Players";
+					if (flag10)
+					{
+						this.DrawPlayers();
+					}
+					else
+					{
+						bool flag11 = this.currentPage == "AnticheatSettings";
+						if (flag11)
+						{
+							this.DrawAnticheatSettings();
+						}
+						else
+						{
+							bool flag12 = this.currentPage == "Logs";
+							if (flag12)
+							{
+								this.DrawLogs();
+							}
+							else
+							{
+								bool flag13 = this.currentPage == "SaveSettings";
+								if (flag13)
+								{
+									GUILayout.Label("Save Settings Page", Array.Empty<GUILayoutOption>());
+								}
+								else
+								{
+									bool flag14 = this.currentPage == "Info";
+									if (flag14)
+									{
+										GUILayout.Label("Info Page", Array.Empty<GUILayoutOption>());
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+			GUILayout.EndScrollView();
+			GUI.DragWindow();
+		}
+
+		// Token: 0x06000019 RID: 25 RVA: 0x000041D4 File Offset: 0x000023D4
+		private void DrawCameraSettings()
+		{
+			GUILayout.Space(20f);
+			GUILayout.Label("<size=20>Camera Settings</size>", new GUIStyle(GUI.skin.label)
+			{
+				alignment = TextAnchor.MiddleCenter,
+				richText = true,
+				fontSize = 20,
+				normal = 
+				{
+					textColor = Color.white
+				}
+			}, new GUILayoutOption[]
+			{
+				GUILayout.ExpandWidth(true)
+			});
+			GUILayout.Space(20f);
+			GUI.color = (this.dosmartCasting ? Color.green : Color.red);
+			bool flag = GUILayout.Button("<size=16>Smart Casting</size>", Array.Empty<GUILayoutOption>());
+			if (flag)
+			{
+				this.dosmartCasting = !this.dosmartCasting;
+			}
+			GUI.color = Color.white;
+			GUILayout.Space(10f);
+			bool flag2 = this.dosmartCasting;
+			if (flag2)
+			{
+				this.DrawSlider("<size=16>Minimum Spectate Time</size>", ref this.minSpectateTime, 0f, 20f);
+				GUILayout.Space(10f);
+				this.DrawSlider("<size=16>Idle Check Rate</size>", ref this.movementCheckInterval, 0f, 1f);
+				GUILayout.Space(10f);
+				this.DrawSlider("<size=16>Idle Threshold</size>", ref this.movementThreshold, 0f, 0.5f);
+				GUILayout.Space(10f);
+				this.DrawSlider("<size=16>Infected Distance Threshold</size>", ref this.infectedDistanceThreshold, 5f, 20f);
+				GUILayout.Space(10f);
+				this.DrawToggle("<size=16>Tilt Camera To Tagger</size>", ref this.tiltToInfected);
+				bool flag3 = this.tiltToInfected;
+				if (flag3)
+				{
+					GUILayout.Space(10f);
+					this.DrawSlider("<size=16>Tagger Distance To Tilt</size>", ref this.cameraInfectedDistance, 0f, 10f);
+				}
+				GUILayout.Space(10f);
+				this.DrawSlider("<size=16>Minimum Follow Speed</size>", ref this.followSpeedMin, 0f, 10f);
+				GUILayout.Space(10f);
+				this.DrawSlider("<size=16>Camera Distance</size>", ref this.cameraDistance, 0f, 10f);
+				GUILayout.Space(10f);
+				this.DrawSlider("<size=16>Camera Height Offset</size>", ref this.cameraHeightOffset, 0f, 5f);
+				GUILayout.Space(10f);
+				this.DrawToggle("<size=16>Wall Repositioning</size>", ref this.wallrepositioning);
+				bool flag4 = this.wallrepositioning;
+				if (flag4)
+				{
+					GUILayout.Space(10f);
+					this.DrawSlider("<size=16>Wall Check Distance</size>", ref this.wallcheckdistance, 1f, 10f);
+					GUILayout.Space(10f);
+					this.DrawSlider("<size=16>Camera Wall Reposition Angle</size>", ref this.cameraWallRepositionDistance, 90f, 180f);
+				}
+				GUILayout.Space(10f);
+				this.DrawSlider("<size=16>Rotation Smoothing</size>", ref this.rotSmoothing, 0.001f, 2f);
+				GUILayout.Space(10f);
+				this.DrawSlider("<size=16>Camera Smoothing</size>", ref this.cameraSmoothFactor, 1f, 50f);
+			}
+			else
+			{
+				bool flag5 = !this.dosmartCasting;
+				if (flag5)
+				{
+					this.DrawSlider("<size=16>Distance</size>", ref this.headdistance, 0f, 5.5f);
+					GUILayout.Space(10f);
+					this.DrawSlider("<size=16>X Offset</size>", ref this.xOffset, -1.5f, 1.5f);
+					GUILayout.Space(10f);
+					this.DrawSlider("<size=16>Y Offset</size>", ref this.yOffset, -1.5f, 1.5f);
+					GUILayout.Space(10f);
+					this.DrawSlider("<size=16>Rotation Sensitivity</size>", ref this.rotSmoothing, 0.001f, 0.75f);
+					GUILayout.Space(10f);
+					this.DrawSlider("<size=16>Rig Step Smoothing</size>", ref this.smoothing, 0.01f, 1f);
+					GUILayout.Space(10f);
+					this.DrawToggle("<size=16>Lock Smoothing Rotation To Head</size>", ref this.lockRotationToHead);
+					GUILayout.Space(10f);
+					this.DrawToggle("<size=16>Lock Head Roll</size>", ref this.lockheadroll);
+					bool flag6 = this.lockheadroll;
+					if (flag6)
+					{
+						GUILayout.Space(10f);
+						this.DrawToggle("<size=16>Unlock Vertical Axis</size>", ref this.lockheadrollexceptforY);
+					}
+					GUILayout.Space(10f);
+					this.DrawToggle("<size=16>WASD Movement</size>", ref this.Wasd);
+					bool wasd = this.Wasd;
+					if (wasd)
+					{
+						GUILayout.Space(5f);
+						this.DrawSlider("<size=12>WASD Movement Speed</size>", ref this.wasdSpeed, 1f, 30f);
+					}
+					GUILayout.Space(10f);
+				}
+			}
+			GUILayout.Space(10f);
+			this.DrawSlider("<size=16>Field Of View</size>", ref this.fieldOfView, 30f, 140f);
+			GUILayout.Space(10f);
+			this.DrawSlider("<size=16>Near Clip</size>", ref this.nearClip, 0.01f, 1f);
+			GUILayout.Space(10f);
+			this.DrawSlider("<size=16>Rig Lerping</size>", ref this.lerping, 0.1f, 4f);
+			GUILayout.Space(10f);
+			this.DrawToggle("<size=16>Nametags</size>", ref this.nametags);
+			this.DrawToggle("Self Casting", ref this.isSmoothRig);
+			bool flag7 = this.isSmoothRig;
+			if (flag7)
+			{
+				this.DrawCombinedLerping();
+				this.updateRate = (float)((int)Math.Round((double)this.DrawSlider2("<size=16>Rig Update Rate</size>", ref this.updateRate, 1f, 24f)));
+				GUILayout.Space(10f);
+			}
+			this.testing = GUILayout.Button("testing", Array.Empty<GUILayoutOption>());
+			bool flag8 = this.testing;
+			if (flag8)
+			{
+				this.nametags = true;
+				this.nearClip = 0.05f;
+				this.fieldOfView = 100f;
+				this.Wasd = true;
+				this.lockheadroll = true;
+				this.lockheadrollexceptforY = false;
+				this.lockRotationToHead = true;
+				this.headdistance = 2f;
+				this.rotSmoothing = 0.05f;
+				this.smoothing = 0.05f;
+				this.fontSelected = this.Header5;
+				this.bgRed = 155.25f;
+				this.bgRed = 0f;
+				this.bgRed = 255f;
+				this.Fontsize = 1.5f;
+			}
+			GUILayout.Space(10f);
+			GUILayout.BeginHorizontal(Array.Empty<GUILayoutOption>());
+			GUILayout.Width(100f);
+			GUILayout.Space(40f);
+			GUILayout.EndHorizontal();
+			GUILayout.BeginHorizontal(Array.Empty<GUILayoutOption>());
+			GUILayout.Label("<size=16>Join Room:</size>", Array.Empty<GUILayoutOption>());
+			GUILayout.Space(65f);
+			this.Room = GUILayout.TextField(this.Room, 20, new GUILayoutOption[]
+			{
+				GUILayout.Width(150f),
+				GUILayout.Height(20f)
+			});
+			GUILayout.EndHorizontal();
+			bool inRoom = PhotonNetwork.InRoom;
+			if (inRoom)
+			{
+				bool flag9 = GUILayout.Button("<size=16>Leave</size>", Array.Empty<GUILayoutOption>());
+				if (flag9)
+				{
+					PhotonNetwork.Disconnect();
+				}
+			}
+			else
+			{
+				bool flag10 = GUILayout.Button("<size=16>Join</size>", Array.Empty<GUILayoutOption>());
+				if (flag10)
+				{
+					PhotonNetworkController.Instance.AttemptToJoinSpecificRoom(this.Room.ToUpper(), JoinType.Solo);
+				}
+			}
+		}
+
+		// Token: 0x0600001A RID: 26 RVA: 0x000048F0 File Offset: 0x00002AF0
+		private void DrawSlider(string label, ref float value, float min, float max)
+		{
+			GUILayout.BeginHorizontal(Array.Empty<GUILayoutOption>());
+			GUILayout.Label(label + ": " + value.ToString("F2"), new GUILayoutOption[]
+			{
+				GUILayout.Width(200f)
+			});
+			value = GUILayout.HorizontalSlider(value, min, max, Array.Empty<GUILayoutOption>());
+			GUILayout.EndHorizontal();
+		}
+
+		// Token: 0x0600001B RID: 27 RVA: 0x00004950 File Offset: 0x00002B50
+		private void DrawPlayers()
+		{
+			GUILayout.Space(20f);
+			GUILayout.Label("<size=20>Players</size>", new GUIStyle(GUI.skin.label)
+			{
+				alignment = TextAnchor.MiddleCenter,
+				richText = true,
+				fontSize = 20,
+				normal = 
+				{
+					textColor = Color.white
+				}
+			}, new GUILayoutOption[]
+			{
+				GUILayout.ExpandWidth(true)
+			});
+			GUILayout.Space(10f);
+			bool flag = this.rigs != null && this.rigs.Length != 0;
+			if (flag)
+			{
+				for (int i = 0; i < this.rigs.Length; i++)
+				{
+					VRRig vrrig = this.rigs[i];
+					GUILayout.BeginHorizontal(Array.Empty<GUILayoutOption>());
+					GUILayout.Label(vrrig.playerNameVisible, new GUILayoutOption[]
+					{
+						GUILayout.Width(200f)
+					});
+					bool flag2 = GUILayout.Button("Spectate", new GUILayoutOption[]
+					{
+						GUILayout.Width(100f)
+					});
+					if (flag2)
+					{
+						this.SelectTarget(i);
+						Debug.Log(this.moduleIdentifier + ": Spectating: " + vrrig.playerNameVisible);
+					}
+					bool flag3 = GUILayout.Button("Inspect", new GUILayoutOption[]
+					{
+						GUILayout.Width(100f)
+					});
+					if (flag3)
+					{
+						this.SelectPlayer(i);
+						this.ToggleInspectWindow(i);
+					}
+					GUILayout.EndHorizontal();
+				}
+			}
+			else
+			{
+				GUILayout.Label("No players found.", new GUILayoutOption[]
+				{
+					GUILayout.ExpandWidth(true)
+				});
+			}
+		}
+
+		// Token: 0x0600001C RID: 28 RVA: 0x00004AD8 File Offset: 0x00002CD8
+		private void HandleLog(string logString, string stackTrace, LogType type)
+		{
+			bool flag = logString.Contains(this.moduleIdentifier);
+			if (flag)
+			{
+				this.logs.Add(logString);
+				string key = string.Format("Log {0}", this.logs.Count);
+				this.debugLogVariables[key] = logString;
+			}
+		}
+
+		// Token: 0x0600001D RID: 29 RVA: 0x00004B2E File Offset: 0x00002D2E
+		private void OnEnable()
+		{
+			Application.logMessageReceived += this.HandleLog;
+		}
+
+		// Token: 0x0600001E RID: 30 RVA: 0x00004B43 File Offset: 0x00002D43
+		private void DrawToggle(string label, ref bool value)
+		{
+			GUILayout.BeginHorizontal(Array.Empty<GUILayoutOption>());
+			value = GUILayout.Toggle(value, label, new GUILayoutOption[]
+			{
+				GUILayout.Width(280f)
+			});
+			GUILayout.EndHorizontal();
+		}
+
+		// Token: 0x0600001F RID: 31 RVA: 0x00004B74 File Offset: 0x00002D74
+		private void DrawLogs()
+		{
+			GUILayout.Space(20f);
+			GUILayout.Label("<size=20>Logs</size>", new GUIStyle(GUI.skin.label)
+			{
+				alignment = TextAnchor.MiddleCenter,
+				richText = true,
+				fontSize = 20,
+				normal = 
+				{
+					textColor = Color.white
+				}
+			}, new GUILayoutOption[]
+			{
+				GUILayout.ExpandWidth(true)
+			});
+			GUILayout.Space(20f);
+			foreach (KeyValuePair<string, string> keyValuePair in this.debugLogVariables)
+			{
+				this.DrawLabel(keyValuePair.Key + ": " + keyValuePair.Value);
+			}
+		}
+
+		// Token: 0x06000020 RID: 32 RVA: 0x00004C50 File Offset: 0x00002E50
+		private void DrawLabel(string label)
+		{
+			GUILayout.BeginHorizontal(Array.Empty<GUILayoutOption>());
+			GUILayout.Label(label, new GUILayoutOption[]
+			{
+				GUILayout.Width(500f)
+			});
+			GUILayout.EndHorizontal();
+		}
+
+		// Token: 0x06000021 RID: 33 RVA: 0x00004C80 File Offset: 0x00002E80
+		private void SelectPlayer(int index)
+		{
+			bool flag = index >= 0 && index < this.rigs.Length;
+			if (flag)
+			{
+				this.inspectedPlayer = this.rigs[index];
+			}
+		}
+
+		// Token: 0x06000022 RID: 34 RVA: 0x00004CB4 File Offset: 0x00002EB4
+		private void ToggleInspectWindow(int playerIndex)
+		{
+			bool flag = !this.playerInspectOpen.ContainsKey(playerIndex);
+			if (flag)
+			{
+				this.playerInspectOpen[playerIndex] = true;
+			}
+			else
+			{
+				this.playerInspectOpen[playerIndex] = !this.playerInspectOpen[playerIndex];
+			}
+			bool flag2 = !this.playerInspectWindows.ContainsKey(playerIndex);
+			if (flag2)
+			{
+				this.playerInspectWindows[playerIndex] = new Rect(750f, 100f, 600f, 400f);
+			}
+		}
+
+		// Token: 0x06000023 RID: 35 RVA: 0x00004D40 File Offset: 0x00002F40
+		private void DrawPlayerInspectWindows()
+		{
+			foreach (KeyValuePair<int, bool> keyValuePair in this.playerInspectOpen)
+			{
+				int playerIndex = keyValuePair.Key;
+				bool value = keyValuePair.Value;
+				if (value)
+				{
+					bool flag = !this.playerInspectWindows.ContainsKey(playerIndex);
+					if (flag)
+					{
+						this.playerInspectWindows[playerIndex] = new Rect(750f, 100f, 600f, 400f);
+					}
+					Rect rect = this.playerInspectWindows[playerIndex];
+					bool flag2 = this.rigs != null && playerIndex < this.rigs.Length;
+					if (flag2)
+					{
+						VRRig key = this.rigs[playerIndex];
+						bool flag3 = this.playerInfo.ContainsKey(key);
+						if (flag3)
+						{
+							Astralis.PlayerData playerData = this.playerInfo[key];
+							bool flag4 = !this.playerScrollPositions.ContainsKey(playerIndex);
+							if (flag4)
+							{
+								this.playerScrollPositions[playerIndex] = Vector2.zero;
+							}
+							rect = GUI.Window(playerIndex + 1, rect, delegate(int id)
+							{
+								GUILayout.BeginVertical(Array.Empty<GUILayoutOption>());
+								GUILayout.Space(20f);
+								bool flag5 = GUILayout.Button("Close Inspector", Array.Empty<GUILayoutOption>());
+								if (flag5)
+								{
+									this.playerInspectOpen[playerIndex] = false;
+								}
+								GUILayout.EndVertical();
+								this.playerScrollPositions[playerIndex] = GUILayout.BeginScrollView(this.playerScrollPositions[playerIndex], new GUILayoutOption[]
+								{
+									GUILayout.Height(300f)
+								});
+								GUILayout.BeginHorizontal(Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.BeginVertical(Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label("Name: " + playerData.playerName, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label("Actor Number: " + playerData.actorNumber.ToString(), Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label("ID: " + playerData.userId, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								Color color = playerData.color;
+								int num = Mathf.RoundToInt(color.r * 9f);
+								int num2 = Mathf.RoundToInt(color.g * 9f);
+								int num3 = Mathf.RoundToInt(color.b * 9f);
+								GUIStyle style = new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12,
+									alignment = TextAnchor.MiddleLeft,
+									normal = 
+									{
+										textColor = new Color((float)num / 9f, (float)num2 / 9f, (float)num3 / 9f)
+									}
+								};
+								GUILayout.Label(string.Format("Color: ({0},{1},{2})", num, num2, num3), style, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label("Is Infected: " + (playerData.isInfected ? "Yes" : "No"), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12,
+									normal = 
+									{
+										textColor = (playerData.isInfected ? Color.green : Color.red)
+									}
+								}, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label(string.Format("Position: ({0}, {1}, {2})", playerData.position.x, playerData.position.y, playerData.position.z), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12
+								}, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label(string.Format("Velocity: ({0}, {1}, {2})", playerData.velocity.x, playerData.velocity.y, playerData.velocity.z), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12
+								}, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label("Horizontal Magnitude: " + ((Math.Abs(playerData.velocity.x) + Math.Abs(playerData.velocity.z)) / 2f).ToString(), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12
+								}, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label("Body Magnitude: " + playerData.velocity.magnitude.ToString(), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12
+								}, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label("Left Hand Magnitude: " + playerData.leftHandVelocity.magnitude.ToString(), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12
+								}, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label("Right Hand Magnitude: " + playerData.rightHandVelocity.magnitude.ToString(), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12
+								}, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label(string.Format("Left Hand Position: ({0}, {1}, {2})", playerData.leftHandPosition.x, playerData.leftHandPosition.y, playerData.leftHandPosition.z), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12
+								}, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label(string.Format("Right Hand Position: ({0}, {1}, {2})", playerData.rightHandPosition.x, playerData.rightHandPosition.y, playerData.rightHandPosition.z), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12
+								}, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label("Left Hand Collision: " + (playerData.leftHandCollision ? "True" : "False"), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12,
+									normal = 
+									{
+										textColor = (playerData.leftHandCollision ? Color.green : Color.red)
+									}
+								}, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label("Right Hand Collision: " + (playerData.rightHandCollision ? "True" : "False"), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12,
+									normal = 
+									{
+										textColor = (playerData.rightHandCollision ? Color.green : Color.red)
+									}
+								}, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label("Max Jump Speed: " + playerData.maxJumpSpeed.ToString(), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12
+								}, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label("Jump Multiplier: " + playerData.jumpMultiplier.ToString(), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12
+								}, Array.Empty<GUILayoutOption>());
+								GUILayout.Space(5f);
+								GUILayout.Label(string.Concat(new object[]
+								{
+									"Estimated Predictions Range: ",
+									Math.Round((double)playerData.averagePreds, 1),
+									"-",
+									Math.Round((double)playerData.maxPreds, 1)
+								}), new GUIStyle(GUI.skin.label)
+								{
+									fontSize = 12
+								}, Array.Empty<GUILayoutOption>());
+								bool flag6 = GUILayout.Button("Recalculate Predictions", Array.Empty<GUILayoutOption>());
+								if (flag6)
+								{
+									this.recalculatepreds[key] = true;
+								}
+								this.recalculatepreds[key] = false;
+								new GUIStyle(GUI.skin.label);
+								GUILayout.EndHorizontal();
+								GUILayout.EndScrollView();
+								GUILayout.EndVertical();
+								GUI.DragWindow();
+							}, "<size=20>Inspecting: " + playerData.playerName + "</size>");
+							this.playerInspectWindows[playerIndex] = rect;
+						}
+					}
+				}
+			}
+		}
+
+		// Token: 0x06000024 RID: 36 RVA: 0x00004F70 File Offset: 0x00003170
+		private void DrawGUISettings()
+		{
+			GUILayout.Space(20f);
+			GUILayout.Label("<size=20>GUI Settings/Misc</size>", new GUIStyle(GUI.skin.label)
+			{
+				alignment = TextAnchor.MiddleCenter,
+				richText = true,
+				fontSize = 20,
+				normal = 
+				{
+					textColor = Color.white
+				}
+			}, new GUILayoutOption[]
+			{
+				GUILayout.ExpandWidth(true)
+			});
+			GUILayout.Space(20f);
+			this.DrawLabel("<size=16>GUI Color Theme</size>");
+			GUILayout.Space(10f);
+			this.DrawSlider("Red", ref this.bgRed, 0f, 255f);
+			this.DrawSlider("Green", ref this.bgGreen, 0f, 255f);
+			this.DrawSlider("Blue", ref this.bgBlue, 0f, 255f);
+			GUILayout.Space(20f);
+			this.DrawSlider("<size=16>NameTag Size</size>", ref this.Fontsize, 0.25f, 3.5f);
+			GUILayout.Space(10f);
+			this.DrawLabel("<size=16>NameTag Fonts</size>");
+			bool flag = this.HeaderOption != null;
+			if (flag)
+			{
+				for (int i = 0; i < this.HeaderOption.Count; i++)
+				{
+					bool flag2 = this.HeaderOption[i] != null;
+					if (flag2)
+					{
+						this.DrawToggle2("<size=16>" + this.HeaderOption[i].name + "</size>", this.HeaderOption[i]);
+					}
+				}
+			}
+			GUILayout.Space(20f);
+			this.DrawLabel("<size=16>Time of Day</size>");
+			this.DrawToggle3("<size=16>Morning</size>", 2);
+			this.DrawToggle3("<size=16>Day</size>", 3);
+			this.DrawToggle3("<size=16>Evening</size>", 7);
+			this.DrawToggle3("<size=16>Night</size>", 8);
+			GUILayout.Space(20f);
+			this.DrawLabel("<size=16>Load Maps</size>");
+			bool flag3 = false;
+			GUIStyle guistyle = new GUIStyle(GUI.skin.toggle);
+			guistyle.fontSize = 16;
+			TextInfo textInfo = new CultureInfo("en-US", false).TextInfo;
+			bool flag4 = this.zoneToggles != null;
+			if (flag4)
+			{
+				foreach (GTZone key in this.zoneToggles.Keys.ToList<GTZone>())
+				{
+					bool flag5 = this.zoneToggles[key];
+					string text = key.ToString();
+					string text2 = textInfo.ToTitleCase(text.ToLower());
+					bool flag6 = GUILayout.Toggle(flag5, text2, guistyle, Array.Empty<GUILayoutOption>());
+					bool flag7 = flag5 != flag6;
+					if (flag7)
+					{
+						this.zoneToggles[key] = flag6;
+						flag3 = true;
+					}
+				}
+			}
+			bool flag8 = flag3;
+			if (flag8)
+			{
+				this.UpdateActiveZones();
+			}
+		}
+
+		// Token: 0x06000025 RID: 37 RVA: 0x00005274 File Offset: 0x00003474
+		private TMP_FontAsset LoadCustomFont(string fontFolderPath, string fontName)
+		{
+			TMP_FontAsset result;
+			try
+			{
+				string text = Path.Combine(fontFolderPath, fontName);
+				Console.WriteLine("Loading font from path: " + text);
+				TMP_FontAsset tmp_FontAsset = null;
+				bool flag = File.Exists(text);
+				if (flag)
+				{
+					byte[] bytes = File.ReadAllBytes(text);
+					string text2 = Path.Combine(Application.temporaryCachePath, fontName);
+					Console.WriteLine("Temporary path for font: " + text2);
+					File.WriteAllBytes(text2, bytes);
+					tmp_FontAsset = TMP_FontAsset.CreateFontAsset(new Font(text2));
+					tmp_FontAsset.name = Path.GetFileNameWithoutExtension(fontName);
+					File.Delete(text2);
+				}
+				else
+				{
+					Console.WriteLine("Font file not found: " + text);
+				}
+				result = tmp_FontAsset;
+			}
+			catch (Exception ex)
+			{
+				Console.WriteLine("Error loading font " + fontName + ": " + ex.Message);
+				result = null;
+			}
+			return result;
+		}
+
+		// Token: 0x06000026 RID: 38 RVA: 0x00005354 File Offset: 0x00003554
+		private void DrawToggle2(string label, TMP_FontAsset font)
+		{
+			bool flag = this.fontSelected == font;
+			bool flag2 = GUILayout.Toggle(flag, label, Array.Empty<GUILayoutOption>());
+			bool flag3 = flag2 && !flag;
+			if (flag3)
+			{
+				this.fontSelected = font;
+			}
+			else
+			{
+				bool flag4 = !flag2 && flag;
+				if (flag4)
+				{
+					this.fontSelected = null;
+				}
+			}
+		}
+
+		// Token: 0x06000027 RID: 39 RVA: 0x000053A8 File Offset: 0x000035A8
+		private void DrawToggle3(string label, int time)
+		{
+			bool flag = this.timeofday == time;
+			bool flag2 = GUILayout.Toggle(flag, label, Array.Empty<GUILayoutOption>());
+			bool flag3 = flag2 && !flag;
+			if (flag3)
+			{
+				this.timeofday = time;
+				bool flag4 = BetterDayNightManager.instance != null;
+				if (flag4)
+				{
+					BetterDayNightManager.instance.SetTimeOfDay(time);
+				}
+			}
+			else
+			{
+				bool flag5 = !flag2 && flag;
+				if (flag5)
+				{
+					this.timeofday = 0;
+				}
+			}
+		}
+
+		// Token: 0x06000028 RID: 40 RVA: 0x0000541C File Offset: 0x0000361C
+		private void UpdateActiveZones()
+		{
+			List<GTZone> list = this.zoneToggles.Where(delegate(KeyValuePair<GTZone, bool> pair)
+			{
+				KeyValuePair<GTZone, bool> keyValuePair = pair;
+				return keyValuePair.Value;
+			}).Select(delegate(KeyValuePair<GTZone, bool> pair)
+			{
+				KeyValuePair<GTZone, bool> keyValuePair = pair;
+				return keyValuePair.Key;
+			}).ToList<GTZone>();
+			bool flag = list.Count > 0;
+			if (flag)
+			{
+				ZoneManagement.SetActiveZones(list.ToArray());
+			}
+			else
+			{
+				ZoneManagement.SetActiveZones(new GTZone[0]);
+			}
+		}
+
+		// Token: 0x06000029 RID: 41 RVA: 0x000054A8 File Offset: 0x000036A8
+		private void MicOnOff()
+		{
+			bool flag = this.voiceEnabled;
+			if (flag)
+			{
+				GorillaComputer.instance.pttType = "ALL CHAT";
+			}
+			else
+			{
+				GorillaComputer.instance.pttType = "PUSH TO TALK";
+			}
+		}
+
+		// Token: 0x0600002A RID: 42 RVA: 0x000054E8 File Offset: 0x000036E8
+		private void MicButton()
+		{
+			GUI.backgroundColor = (this.voiceEnabled ? Color.green : Color.red);
+			bool flag = GUI.Button(new Rect((float)(Screen.width - 150), 10f, 140f, 50f), this.voiceEnabled ? "Nerd On" : "Nerd Off");
+			if (flag)
+			{
+				this.voiceEnabled = !this.voiceEnabled;
+			}
+		}
+
+		// Token: 0x0600002B RID: 43 RVA: 0x00005560 File Offset: 0x00003760
+		private void UpdatePlayerInfectedStatus()
+		{
+			bool flag = this.isInfection && PhotonNetwork.InRoom && GorillaGameManager.instance as GorillaTagManager != null;
+			if (flag)
+			{
+				int num = 0;
+				foreach (NetPlayer netPlayer in GameMode.ParticipatingPlayers)
+				{
+					bool flag2 = netPlayer != null;
+					if (flag2)
+					{
+						this.vrrig = this.FindVRRigForNetPlayer(netPlayer);
+						bool flag3 = this.vrrig != null && !this.vrrig.mainSkin.material.name.Contains("gorilla_body(Clone) (Instance)");
+						if (flag3)
+						{
+							num++;
+						}
+					}
+				}
+				this.infectedCount = num;
+				foreach (NetPlayer netPlayer2 in GameMode.ParticipatingPlayers)
+				{
+					bool flag4 = netPlayer2 != null;
+					if (flag4)
+					{
+						VRRig vrrig = this.FindVRRigForNetPlayer(netPlayer2);
+						bool flag5 = vrrig != null;
+						if (flag5)
+						{
+							bool value = !vrrig.mainSkin.material.name.Contains("gorilla_body(Clone) (Instance)");
+							this.playerInfectedStatus[vrrig] = value;
+						}
+					}
+				}
+			}
+		}
+
+		// Token: 0x0600002C RID: 44 RVA: 0x000056D4 File Offset: 0x000038D4
+		private void PlayerInfo()
+		{
+			bool inRoom = PhotonNetwork.InRoom;
+			if (inRoom)
+			{
+				this.rigs = GorillaParent.instance.vrrigs.ToArray();
+				foreach (VRRig vrrig in this.rigs)
+				{
+					bool flag = vrrig != null;
+					if (flag)
+					{
+						string playerNameVisible = vrrig.playerNameVisible;
+						int num = vrrig.OwningNetPlayer.ActorNumber;
+						string text = vrrig.OwningNetPlayer.UserId;
+						Color playerColor = vrrig.playerColor;
+						Vector3 vector = vrrig.transform.position;
+						Vector3 velocity = Vector3.zero;
+						bool flag2 = this.Velocity.ContainsKey(vrrig);
+						if (flag2)
+						{
+							velocity = this.Velocity[vrrig];
+						}
+						Vector3 leftHandVelocity = Vector3.zero;
+						bool flag3 = this.LeftHandVelocity.ContainsKey(vrrig);
+						if (flag3)
+						{
+							leftHandVelocity = this.LeftHandVelocity[vrrig];
+						}
+						Vector3 rightHandVelocity = Vector3.zero;
+						bool flag4 = this.RightHandVelocity.ContainsKey(vrrig);
+						if (flag4)
+						{
+							rightHandVelocity = this.RightHandVelocity[vrrig];
+						}
+						Vector3 vector2 = vrrig.leftHandTransform.position;
+						Vector3 vector3 = vrrig.rightHandTransform.position;
+						bool flag5 = this.leftHandCollisions != null && this.leftHandCollisions.ContainsKey(vrrig) && this.leftHandCollisions[vrrig];
+						bool flag6 = this.rightHandCollisions != null && this.rightHandCollisions.ContainsKey(vrrig) && this.rightHandCollisions[vrrig];
+						bool flag7 = this.playerInfectedStatus != null && this.playerInfectedStatus.ContainsKey(vrrig) && this.playerInfectedStatus[vrrig];
+						float num2 = this.maxJumpSpeed.ContainsKey(vrrig) ? this.maxJumpSpeed[vrrig] : 0f;
+						float num3 = this.jumpMultiplier.ContainsKey(vrrig) ? this.jumpMultiplier[vrrig] : 0f;
+						float num4 = this.averagePreds.ContainsKey(vrrig) ? this.averagePreds[vrrig] : 0f;
+						float num5 = this.maxPreds.ContainsKey(vrrig) ? this.maxPreds[vrrig] : 0f;
+						this.playerInfo[vrrig] = new Astralis.PlayerData(playerNameVisible, num, text, playerColor, vector, velocity, leftHandVelocity, rightHandVelocity, vector2, vector3, flag5, flag6, flag7, num2, num3, num4, num5);
+					}
+				}
+			}
+		}
+
+		// Token: 0x0600002D RID: 45 RVA: 0x0000593C File Offset: 0x00003B3C
+		private void GetVelocities()
+		{
+			bool inRoom = PhotonNetwork.InRoom;
+			if (inRoom)
+			{
+				foreach (KeyValuePair<VRRig, Astralis.PlayerData> keyValuePair in this.playerInfo)
+				{
+					VRRig key = keyValuePair.Key;
+					Vector3 vector = keyValuePair.Value.position;
+					Vector3 vector2 = keyValuePair.Value.leftHandPosition;
+					Vector3 vector3 = keyValuePair.Value.rightHandPosition;
+					bool flag = !this.previousPositions.ContainsKey(key);
+					if (flag)
+					{
+						this.previousPositions[key] = vector;
+					}
+					bool flag2 = !this.previousLeftHandPositions.ContainsKey(key);
+					if (flag2)
+					{
+						this.previousLeftHandPositions[key] = vector2;
+					}
+					bool flag3 = !this.previousRightHandPositions.ContainsKey(key);
+					if (flag3)
+					{
+						this.previousRightHandPositions[key] = vector3;
+					}
+					Vector3 value = (vector - this.previousPositions[key]) / Time.deltaTime;
+					Vector3 value2 = (vector2 - this.previousLeftHandPositions[key]) / Time.deltaTime;
+					Vector3 value3 = (vector3 - this.previousRightHandPositions[key]) / Time.deltaTime;
+					this.Velocity[key] = value;
+					this.LeftHandVelocity[key] = value2;
+					this.RightHandVelocity[key] = value3;
+					this.previousPositions[key] = vector;
+					this.previousLeftHandPositions[key] = vector2;
+					this.previousRightHandPositions[key] = vector3;
+				}
+			}
+		}
+
+		// Token: 0x0600002E RID: 46 RVA: 0x00005B08 File Offset: 0x00003D08
+		private void Awake()
+		{
+			this.playerInspectOpen = new Dictionary<int, bool>();
+			this.playerInspectWindows = new Dictionary<int, Rect>();
+		}
+
+		// Token: 0x0600002F RID: 47 RVA: 0x00005B24 File Offset: 0x00003D24
+		private void wasd()
+		{
+			float d = Keyboard.current.leftShiftKey.isPressed ? 3f : 1f;
+			bool isPressed = Keyboard.current.wKey.isPressed;
+			if (isPressed)
+			{
+				GTPlayer.Instance.transform.position += GTPlayer.Instance.bodyCollider.transform.forward * this.wasdSpeed * d * Time.deltaTime * GTPlayer.Instance.scale;
+			}
+			bool isPressed2 = Keyboard.current.aKey.isPressed;
+			if (isPressed2)
+			{
+				GTPlayer.Instance.transform.position -= GTPlayer.Instance.bodyCollider.transform.right * this.wasdSpeed * d * Time.deltaTime * GTPlayer.Instance.scale;
+			}
+			bool isPressed3 = Keyboard.current.sKey.isPressed;
+			if (isPressed3)
+			{
+				GTPlayer.Instance.transform.position -= GTPlayer.Instance.bodyCollider.transform.forward * this.wasdSpeed * d * Time.deltaTime * GTPlayer.Instance.scale;
+			}
+			bool isPressed4 = Keyboard.current.dKey.isPressed;
+			if (isPressed4)
+			{
+				GTPlayer.Instance.transform.position += GTPlayer.Instance.bodyCollider.transform.right * this.wasdSpeed * d * Time.deltaTime * GTPlayer.Instance.scale;
+			}
+			bool isPressed5 = Keyboard.current.spaceKey.isPressed;
+			if (isPressed5)
+			{
+				GTPlayer.Instance.transform.position += GTPlayer.Instance.bodyCollider.transform.up * this.wasdSpeed * d * Time.deltaTime * GTPlayer.Instance.scale;
+			}
+			bool isPressed6 = Mouse.current.rightButton.isPressed;
+			if (isPressed6)
+			{
+				Vector3 eulerAngles = GTPlayer.Instance.rightControllerTransform.parent.rotation.eulerAngles;
+				bool flag = this.startX < 0f;
+				if (flag)
+				{
+					this.startX = eulerAngles.y;
+					this.subThingy = Mouse.current.position.value.x / (float)Screen.width;
+				}
+				bool flag2 = this.startY < 0f;
+				if (flag2)
+				{
+					this.startY = eulerAngles.x;
+					this.subThingyZ = Mouse.current.position.value.y / (float)Screen.height;
+				}
+				eulerAngles = new Vector3(this.startY - (Mouse.current.position.value.y / (float)Screen.height - this.subThingyZ) * 360f * 1.33f, this.startX + (Mouse.current.position.value.x / (float)Screen.width - this.subThingy) * 360f * 1.33f, eulerAngles.z);
+				eulerAngles.x %= 360f;
+				bool flag3 = eulerAngles.x < 0f;
+				if (flag3)
+				{
+					eulerAngles.x += 360f;
+				}
+				eulerAngles.y %= 360f;
+				bool flag4 = eulerAngles.y < 0f;
+				if (flag4)
+				{
+					eulerAngles.y += 360f;
+				}
+				GTPlayer.Instance.rightControllerTransform.parent.rotation = Quaternion.Euler(eulerAngles);
+			}
+			else
+			{
+				this.startX = -1f;
+				this.startY = -1f;
+			}
+		}
+
+		// Token: 0x06000030 RID: 48 RVA: 0x00005F50 File Offset: 0x00004150
+		private void WasLeftHandColliding()
+		{
+			bool inRoom = PhotonNetwork.InRoom;
+			if (inRoom)
+			{
+				foreach (KeyValuePair<VRRig, Astralis.PlayerData> keyValuePair in this.playerInfo)
+				{
+					VRRig key = keyValuePair.Key;
+					Vector3 vector = keyValuePair.Value.leftHandPosition;
+					float scaleFactor = key.scaleFactor;
+					float num = 0.05f * scaleFactor * this.handspheresize;
+					int layerMask = 512;
+					Vector3[] array = new Vector3[]
+					{
+						Vector3.right,
+						Vector3.left,
+						Vector3.up,
+						Vector3.down,
+						Vector3.forward,
+						Vector3.back
+					};
+					bool value = false;
+					foreach (Vector3 direction in array)
+					{
+						RaycastHit raycastHit;
+						bool flag = Physics.SphereCast(vector, num, direction, out raycastHit, num, layerMask);
+						if (flag)
+						{
+							value = true;
+						}
+					}
+					this.leftHandPositions[key] = vector;
+					this.leftHandRadii[key] = num;
+					this.leftHandCollisions[key] = value;
+				}
+			}
+		}
+
+		// Token: 0x06000031 RID: 49 RVA: 0x000060B8 File Offset: 0x000042B8
+		private void WasRightHandColliding()
+		{
+			bool inRoom = PhotonNetwork.InRoom;
+			if (inRoom)
+			{
+				foreach (KeyValuePair<VRRig, Astralis.PlayerData> keyValuePair in this.playerInfo)
+				{
+					VRRig key = keyValuePair.Key;
+					Vector3 vector = keyValuePair.Value.rightHandPosition;
+					float scaleFactor = key.scaleFactor;
+					float num = 0.05f * scaleFactor * this.handspheresize;
+					int layerMask = 512;
+					Vector3[] array = new Vector3[]
+					{
+						Vector3.right,
+						Vector3.left,
+						Vector3.up,
+						Vector3.down,
+						Vector3.forward,
+						Vector3.back
+					};
+					bool value = false;
+					foreach (Vector3 direction in array)
+					{
+						RaycastHit raycastHit;
+						bool flag = Physics.SphereCast(vector, num, direction, out raycastHit, num, layerMask);
+						if (flag)
+						{
+							value = true;
+						}
+					}
+					this.rightHandPositions[key] = vector;
+					this.rightHandRadii[key] = num;
+					this.rightHandCollisions[key] = value;
+				}
+			}
+		}
+
+		// Token: 0x06000032 RID: 50 RVA: 0x00006220 File Offset: 0x00004420
+		private void CheckGamemode()
+		{
+			bool inRoom = PhotonNetwork.InRoom;
+			if (inRoom)
+			{
+				foreach (VRRig vrrig in this.rigs)
+				{
+					bool flag = vrrig.lavaParticleSystem.isPlaying || vrrig.rockParticleSystem.isPlaying;
+					if (flag)
+					{
+						this.isInfection = true;
+					}
+					else
+					{
+						this.isInfection = false;
+					}
+				}
+			}
+		}
+
+		// Token: 0x06000033 RID: 51 RVA: 0x0000628C File Offset: 0x0000448C
+		private void RenderHandSpheres()
+		{
+			foreach (VRRig vrrig in this.leftHandCollisions.Keys)
+			{
+				Vector3 handPosition;
+				float radius;
+				bool flag = this.leftHandPositions.TryGetValue(vrrig, out handPosition) && this.leftHandRadii.TryGetValue(vrrig, out radius);
+				if (flag)
+				{
+					this.RenderHandSphere(this.leftHandSpheres, vrrig, handPosition, radius, this.leftHandCollisions[vrrig]);
+				}
+				else
+				{
+					Debug.LogWarning("Missing left hand data for " + vrrig.playerNameVisible);
+				}
+			}
+			foreach (VRRig vrrig2 in this.rightHandCollisions.Keys)
+			{
+				Vector3 handPosition2;
+				float radius2;
+				bool flag2 = this.rightHandPositions.TryGetValue(vrrig2, out handPosition2) && this.rightHandRadii.TryGetValue(vrrig2, out radius2);
+				if (flag2)
+				{
+					this.RenderHandSphere(this.rightHandSpheres, vrrig2, handPosition2, radius2, this.rightHandCollisions[vrrig2]);
+				}
+				else
+				{
+					Debug.LogWarning("Missing right hand data for " + vrrig2.playerNameVisible);
+				}
+			}
+		}
+
+		// Token: 0x06000034 RID: 52 RVA: 0x000063F0 File Offset: 0x000045F0
+		private void EstimatePredictions()
+		{
+			bool inRoom = PhotonNetwork.InRoom;
+			if (inRoom)
+			{
+				foreach (KeyValuePair<VRRig, Astralis.PlayerData> keyValuePair in this.playerInfo)
+				{
+					VRRig key = keyValuePair.Key;
+					Astralis.PlayerData value = keyValuePair.Value;
+					float value2 = value.leftHandVelocity.magnitude - value.velocity.magnitude;
+					float value3 = value.rightHandVelocity.magnitude - value.velocity.magnitude;
+					bool flag = !this.recalculatepreds.ContainsKey(key);
+					if (flag)
+					{
+						this.recalculatepreds[key] = false;
+					}
+					bool flag2 = !this.preds1Left.ContainsKey(key);
+					if (flag2)
+					{
+						this.preds1Left[key] = value2;
+					}
+					bool flag3 = !this.preds2Left.ContainsKey(key);
+					if (flag3)
+					{
+						this.preds2Left[key] = 1f;
+					}
+					bool flag4 = !this.preds3Left.ContainsKey(key);
+					if (flag4)
+					{
+						this.preds3Left[key] = 0f;
+					}
+					bool flag5 = !this.preds4Left.ContainsKey(key);
+					if (flag5)
+					{
+						this.preds4Left[key] = 0;
+					}
+					bool flag6 = !this.preds1Right.ContainsKey(key);
+					if (flag6)
+					{
+						this.preds1Right[key] = value3;
+					}
+					bool flag7 = !this.preds2Right.ContainsKey(key);
+					if (flag7)
+					{
+						this.preds2Right[key] = 1f;
+					}
+					bool flag8 = !this.preds3Right.ContainsKey(key);
+					if (flag8)
+					{
+						this.preds3Right[key] = 0f;
+					}
+					bool flag9 = !this.preds4Right.ContainsKey(key);
+					if (flag9)
+					{
+						this.preds4Right[key] = 0;
+					}
+					bool flag10 = !this.preds5.ContainsKey(key);
+					if (flag10)
+					{
+						this.preds5[key] = 0f;
+					}
+					bool flag11 = !this.maxPreds.ContainsKey(key);
+					if (flag11)
+					{
+						this.maxPreds[key] = 0f;
+					}
+					bool flag12 = !this.averagePreds.ContainsKey(key);
+					if (flag12)
+					{
+						this.averagePreds[key] = 0f;
+					}
+					float num = this.maxPreds[key];
+					bool flag13 = this.recalculatepreds[key];
+					if (flag13)
+					{
+						this.preds1Left[key] = 0f;
+						this.preds2Left[key] = 0f;
+						this.preds1Right[key] = 0f;
+						this.preds2Right[key] = 0f;
+						num = 0f;
+						this.preds3Left[key] = 0f;
+						this.preds4Left[key] = 0;
+						this.preds3Right[key] = 0f;
+						this.preds4Right[key] = 0;
+						this.preds5[key] = 0f;
+						this.maxPreds[key] = 0f;
+						this.averagePreds[key] = 0f;
+						this.recalculatepreds[key] = false;
+					}
+					this.preds1Left[key] = value2;
+					bool flag14 = this.preds1Left[key] > this.preds2Left[key] * 0.3f;
+					if (flag14)
+					{
+						Dictionary<VRRig, float> dictionary = this.preds3Left;
+						VRRig vrrig = key;
+						VRRig vrrig2 = vrrig;
+						Dictionary<VRRig, float> dictionary2 = dictionary;
+						Dictionary<VRRig, float> dictionary3 = dictionary2;
+						Dictionary<VRRig, float> dictionary4 = dictionary3;
+						VRRig vrrig3 = vrrig2;
+						Dictionary<VRRig, float> dictionary5 = dictionary4;
+						VRRig key2 = vrrig3;
+						dictionary5[key2] += this.preds1Left[key];
+						Dictionary<VRRig, int> dictionary6 = this.preds4Left;
+						vrrig = key;
+						int num2 = dictionary6[vrrig];
+						dictionary6[vrrig] = num2 + 1;
+					}
+					bool flag15 = this.preds1Left[key] > this.preds2Left[key] && this.preds1Left[key] < this.preds2Left[key] * 2f;
+					if (flag15)
+					{
+						this.preds2Left[key] = this.preds1Left[key];
+					}
+					this.preds1Right[key] = value3;
+					bool flag16 = this.preds1Right[key] > this.preds2Right[key] * 0.3f;
+					if (flag16)
+					{
+						Dictionary<VRRig, float> dictionary7 = this.preds3Right;
+						VRRig vrrig4 = key;
+						VRRig vrrig5 = vrrig4;
+						Dictionary<VRRig, float> dictionary8 = dictionary7;
+						Dictionary<VRRig, float> dictionary9 = dictionary8;
+						Dictionary<VRRig, float> dictionary10 = dictionary9;
+						VRRig vrrig6 = vrrig5;
+						Dictionary<VRRig, float> dictionary5 = dictionary10;
+						VRRig key2 = vrrig6;
+						dictionary5[key2] += this.preds1Right[key];
+						Dictionary<VRRig, int> dictionary11 = this.preds4Right;
+						vrrig4 = key;
+						int num3 = dictionary11[vrrig4];
+						dictionary11[vrrig4] = num3 + 1;
+					}
+					bool flag17 = this.preds1Right[key] > this.preds2Right[key] && this.preds1Right[key] < this.preds2Right[key] * 2f;
+					if (flag17)
+					{
+						this.preds2Right[key] = this.preds1Right[key];
+					}
+					this.maxPreds[key] = 328.48163f * Mathf.Pow(1.00972f, Math.Max(this.preds3Left[key], this.preds2Right[key])) - 310.8768f;
+					bool flag18 = this.maxPreds[key] > num;
+					if (flag18)
+					{
+						this.preds3Left[key] = 0f;
+						this.preds4Left[key] = 0;
+						this.preds3Right[key] = 0f;
+						this.preds4Right[key] = 0;
+						this.averagePreds[key] = 0f;
+					}
+					float val = (this.preds4Left[key] > 0) ? (this.preds3Left[key] / (float)this.preds4Left[key]) : 0f;
+					float val2 = (this.preds4Right[key] > 0) ? (this.preds3Right[key] / (float)this.preds4Right[key]) : 0f;
+					this.preds5[key] = Math.Max(val, val2);
+					bool flag19 = this.preds5[key] > 0f;
+					if (flag19)
+					{
+						this.averagePreds[key] = 328.48163f * Mathf.Pow(1.00972f, this.preds5[key]) - 310.8768f;
+					}
+				}
+			}
+		}
+
+		// Token: 0x06000035 RID: 53 RVA: 0x00006AE8 File Offset: 0x00004CE8
+		private void DrawTrajectory_()
+		{
+			bool inRoom = PhotonNetwork.InRoom;
+			if (inRoom)
+			{
+				foreach (KeyValuePair<VRRig, Astralis.PlayerData> keyValuePair in this.playerInfo)
+				{
+					VRRig key = keyValuePair.Key;
+					bool drawTrajectory = this.DrawTrajectory;
+					if (drawTrajectory)
+					{
+						Vector3 vector = keyValuePair.Value.position;
+						Vector3 velocity = keyValuePair.Value.velocity;
+						bool flag = !this.pastPositions.ContainsKey(key);
+						if (flag)
+						{
+							this.pastPositions[key] = new List<Vector3>();
+						}
+						bool flag2 = this.pastPositions[key].Count == 0 || Vector3.Distance(this.pastPositions[key][this.pastPositions[key].Count - 1], vector) > 0.05f;
+						if (flag2)
+						{
+							this.pastPositions[key].Add(vector);
+							bool flag3 = this.pastPositions[key].Count > this.maxPoints;
+							if (flag3)
+							{
+								this.pastPositions[key].RemoveAt(0);
+							}
+						}
+						List<Vector3> list = new List<Vector3>(this.pastPositions[key]);
+						Vector3 vector2 = vector;
+						Vector3 a = velocity;
+						for (int i = 0; i < this.predictionSteps; i++)
+						{
+							vector2 += a * this.timeStep;
+							a.y += this.gravity * this.timeStep;
+							list.Add(vector2);
+						}
+						bool flag4 = !this.playerTrajectories.ContainsKey(key);
+						if (flag4)
+						{
+							LineRenderer value = this.CreateLineRenderer2(key);
+							this.playerTrajectories[key] = value;
+							this.pastPositions[key] = new List<Vector3>();
+						}
+						bool flag5 = this.playerTrajectories.ContainsKey(key);
+						if (flag5)
+						{
+							LineRenderer lineRenderer = this.playerTrajectories[key];
+							lineRenderer.positionCount = list.Count;
+							lineRenderer.SetPositions(list.ToArray());
+						}
+					}
+					else
+					{
+						bool flag6 = this.playerTrajectories.ContainsKey(key);
+						if (flag6)
+						{
+							Object.Destroy(this.playerTrajectories[key].gameObject);
+							this.playerTrajectories.Remove(key);
+						}
+					}
+				}
+			}
+		}
+
+		// Token: 0x06000036 RID: 54 RVA: 0x00006D7C File Offset: 0x00004F7C
+		private LineRenderer CreateLineRenderer2(VRRig player)
+		{
+			GameObject gameObject = new GameObject("Trajectory_" + player.playerNameVisible);
+			gameObject.transform.SetParent(base.transform);
+			LineRenderer lineRenderer = gameObject.AddComponent<LineRenderer>();
+			lineRenderer.startWidth = 0.05f;
+			lineRenderer.endWidth = 0.05f;
+			lineRenderer.material = new Material(Shader.Find("Sprites/Default"));
+			lineRenderer.startColor = Color.green;
+			lineRenderer.endColor = Color.red;
+			return lineRenderer;
+		}
+
+		// Token: 0x06000037 RID: 55 RVA: 0x00006E04 File Offset: 0x00005004
+		private void smartCasting()
+		{
+			bool flag = !this.dosmartCasting || !PhotonNetwork.InRoom;
+			if (!flag)
+			{
+				VRRig vrrig = null;
+				float num = -1f;
+				bool flag2 = this.currentSpectatedPlayer != null;
+				if (flag2)
+				{
+					bool flag3 = this.playerInfo[this.currentSpectatedPlayer].isInfected;
+					if (flag3)
+					{
+						this.SpectateNewPlayer();
+						return;
+					}
+					float closestInfectedDistance = this.GetClosestInfectedDistance(this.currentSpectatedPlayer);
+					bool flag4 = Time.time - this.spectateStartTime < 10f;
+					if (flag4)
+					{
+						return;
+					}
+					bool flag5 = closestInfectedDistance <= 1f * this.infectedDistanceThreshold && this.playerInfo[this.currentSpectatedPlayer].velocity.magnitude > this.movementThreshold;
+					if (flag5)
+					{
+						bool flag6 = Time.time - this.spectateStartTime >= this.minSpectateTime;
+						if (flag6)
+						{
+							return;
+						}
+					}
+					else
+					{
+						bool flag7 = Time.time - this.lastMovementCheckTime >= this.movementCheckInterval;
+						if (flag7)
+						{
+							bool flag8 = this.playerInfo[this.currentSpectatedPlayer].velocity.magnitude < this.movementThreshold;
+							if (flag8)
+							{
+								bool flag9 = Time.time - this.lastIdleTime >= 2f;
+								if (flag9)
+								{
+									this.SpectateNewPlayer();
+									return;
+								}
+							}
+							else
+							{
+								this.lastIdleTime = Time.time;
+							}
+							this.lastMovementCheckTime = Time.time;
+						}
+					}
+				}
+				foreach (KeyValuePair<VRRig, Astralis.PlayerData> keyValuePair in this.playerInfo)
+				{
+					VRRig key = keyValuePair.Key;
+					Astralis.PlayerData value = keyValuePair.Value;
+					bool flag10 = !(key == null) && !value.isInfected && value.velocity.magnitude >= this.movementThreshold;
+					if (flag10)
+					{
+						float closestInfectedDistance2 = this.GetClosestInfectedDistance(key);
+						bool flag11 = closestInfectedDistance2 <= 1f * this.infectedDistanceThreshold && value.velocity.magnitude > num;
+						if (flag11)
+						{
+							vrrig = key;
+							num = value.velocity.magnitude;
+						}
+						else
+						{
+							bool flag12 = vrrig == null || (closestInfectedDistance2 <= 2f * this.infectedDistanceThreshold && value.velocity.magnitude > num);
+							if (flag12)
+							{
+								vrrig = key;
+								num = value.velocity.magnitude;
+							}
+							else
+							{
+								bool flag13 = vrrig == null || (closestInfectedDistance2 <= 3f * this.infectedDistanceThreshold && value.velocity.magnitude > num);
+								if (flag13)
+								{
+									vrrig = key;
+									num = value.velocity.magnitude;
+								}
+								else
+								{
+									bool flag14 = vrrig == null || (closestInfectedDistance2 <= 4f * this.infectedDistanceThreshold && value.velocity.magnitude > num);
+									if (flag14)
+									{
+										vrrig = key;
+										num = value.velocity.magnitude;
+									}
+									else
+									{
+										bool flag15 = vrrig == null || value.velocity.magnitude > num;
+										if (flag15)
+										{
+											vrrig = key;
+											num = value.velocity.magnitude;
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+				bool flag16 = vrrig != null && vrrig != this.currentSpectatedPlayer;
+				if (flag16)
+				{
+					this.SpectatePlayer(vrrig);
+				}
+			}
+		}
+
+		// Token: 0x06000038 RID: 56 RVA: 0x000071B8 File Offset: 0x000053B8
+		private IEnumerator SwitchAfterDelay(float delay)
+		{
+			yield return new WaitForSeconds(delay);
+			this.SpectateNewPlayer();
+			this.isSwitchingPlayer = false;
+			yield break;
+		}
+
+		// Token: 0x06000039 RID: 57 RVA: 0x000071D0 File Offset: 0x000053D0
+		private void SpectateNewPlayer()
+		{
+			bool flag = !this.dosmartCasting;
+			if (!flag)
+			{
+				VRRig vrrig = null;
+				float num = 0f;
+				foreach (KeyValuePair<VRRig, Astralis.PlayerData> keyValuePair in this.playerInfo)
+				{
+					VRRig key = keyValuePair.Key;
+					Astralis.PlayerData value = keyValuePair.Value;
+					bool flag2 = key != null && !value.isInfected && value.velocity.magnitude > num;
+					if (flag2)
+					{
+						vrrig = key;
+						num = value.velocity.magnitude;
+					}
+				}
+				bool flag3 = vrrig != null;
+				if (flag3)
+				{
+					this.SpectatePlayer(vrrig);
+				}
+			}
+		}
+
+		// Token: 0x0600003A RID: 58 RVA: 0x000072A4 File Offset: 0x000054A4
+		private void SpectatePlayer(VRRig player)
+		{
+			bool flag = player == null;
+			if (!flag)
+			{
+				this.currentSpectatedPlayer = player;
+				this.playa = player;
+				this.spectateStartTime = Time.time;
+				this.lastMovementCheckTime = Time.time;
+				this.lastIdleTime = Time.time;
+				this.lastMovementMagnitude = this.playerInfo[player].velocity.magnitude;
+			}
+		}
+
+		// Token: 0x0600003B RID: 59 RVA: 0x0000730C File Offset: 0x0000550C
+		private void UpdateCameraPosition()
+		{
+			bool flag = !this.dosmartCasting || this.currentSpectatedPlayer == null;
+			if (!flag)
+			{
+				Vector3 vector = this.currentSpectatedPlayer.headMesh.transform.position;
+				Vector3 a = vector + Vector3.up * this.cameraHeightOffset;
+				Vector3 b = -this.currentSpectatedPlayer.transform.forward * this.cameraDistance;
+				Vector3 b2 = a + b;
+				bool flag2 = false;
+				this.SmartCastingWallCheck();
+				bool flag3 = this.wallCollision;
+				if (flag3)
+				{
+					Debug.Log(this.moduleIdentifier + ": Wall found, changed camera position.");
+					Vector3 normalized = (vector - this.closestWallPoint).normalized;
+					b2 = vector + normalized * this.cameraDistance + Vector3.up * this.cameraHeightOffset;
+				}
+				bool flag4 = this.tiltToInfected;
+				if (flag4)
+				{
+					List<VRRig> list = new List<VRRig>();
+					foreach (KeyValuePair<VRRig, Astralis.PlayerData> keyValuePair in this.playerInfo)
+					{
+						VRRig key = keyValuePair.Key;
+						bool flag5 = key != null && this.playerInfo[key].isInfected && Vector3.Distance(vector, key.transform.position) < this.cameraInfectedDistance;
+						if (flag5)
+						{
+							list.Add(key);
+						}
+					}
+					bool flag6 = list.Count > 1;
+					if (flag6)
+					{
+						flag2 = true;
+						bool flag7 = this.originalInfectedTarget == null || !list.Contains(this.originalInfectedTarget);
+						if (flag7)
+						{
+							this.originalInfectedTarget = list[0];
+						}
+						Vector3 normalized2 = (vector - this.originalInfectedTarget.transform.position).normalized;
+						b2 = vector + normalized2 * (this.cameraDistance * 1.5f) + Vector3.up * this.cameraHeightOffset;
+					}
+					else
+					{
+						bool flag8 = list.Count == 1;
+						if (flag8)
+						{
+							this.originalInfectedTarget = list[0];
+							Vector3 normalized3 = (vector - this.originalInfectedTarget.transform.position).normalized;
+							b2 = vector + normalized3 * 4f + Vector3.up * this.cameraHeightOffset;
+						}
+						else
+						{
+							this.originalInfectedTarget = null;
+						}
+					}
+				}
+				bool flag9 = Mathf.Abs((vector - b2).normalized.y) > 0.75f;
+				if (flag9)
+				{
+					b2.y = vector.y + this.cameraHeightOffset;
+				}
+				this.camera.transform.position = Vector3.Lerp(this.camera.transform.position, b2, Time.deltaTime * this.cameraSmoothFactor);
+				Vector3 a2 = vector;
+				bool flag10 = this.tiltToInfected;
+				if (flag10)
+				{
+					bool flag11 = this.wallCollision;
+					if (flag11)
+					{
+						a2 = (vector + this.closestWallPoint) * 0.5f;
+					}
+					else
+					{
+						bool flag12 = flag2 && this.originalInfectedTarget != null;
+						if (flag12)
+						{
+							a2 = (vector + this.originalInfectedTarget.transform.position) * 0.5f;
+						}
+					}
+				}
+				Quaternion b3 = Quaternion.LookRotation(a2 - this.camera.transform.position);
+				this.camera.transform.rotation = Quaternion.Lerp(this.camera.transform.rotation, b3, Time.deltaTime * this.cameraSmoothFactor);
+			}
+		}
+
+		// Token: 0x0600003C RID: 60 RVA: 0x00007704 File Offset: 0x00005904
+		private float GetClosestInfectedDistance(VRRig player)
+		{
+			float num = float.MaxValue;
+			foreach (KeyValuePair<VRRig, Astralis.PlayerData> keyValuePair in this.playerInfo)
+			{
+				bool flag = keyValuePair.Value.isInfected;
+				if (flag)
+				{
+					float num2 = Vector3.Distance(player.transform.position, keyValuePair.Key.transform.position);
+					bool flag2 = num2 < num;
+					if (flag2)
+					{
+						num = num2;
+					}
+				}
+			}
+			return num;
+		}
+
+		// Token: 0x0600003D RID: 61 RVA: 0x000077A8 File Offset: 0x000059A8
+		private void SmartCastingWallCheck()
+		{
+			bool flag = this.wallrepositioning && this.currentSpectatedPlayer != null;
+			if (flag)
+			{
+				Vector3 vector = this.currentSpectatedPlayer.headMesh.transform.position;
+				this.wallCollision = false;
+				Vector3 lhs = Vector3.zero;
+				Vector3 vector2 = Vector3.zero;
+				float num = this.wallcheckdistance;
+				Vector3[] array = new Vector3[]
+				{
+					Vector3.forward,
+					Vector3.back,
+					Vector3.left,
+					Vector3.right,
+					Vector3.up,
+					Vector3.down
+				};
+				foreach (Collider collider in Physics.OverlapSphere(vector, this.wallcheckdistance))
+				{
+					GameObject gameObject = collider.gameObject;
+					bool flag2 = gameObject.name.ToLower() == "pitregularwallv2" || gameObject.name.ToLower() == "pit lower slippery wall" || gameObject.name.ToLower() == "pit upper slippery wall" || gameObject.name.ToLower() == "pitregularwallv4 variant (posthoverboard)" || gameObject.name.ToLower() == "pitregularwallv4";
+					if (flag2)
+					{
+						foreach (Vector3 direction in array)
+						{
+							Ray ray = new Ray(vector, direction);
+							RaycastHit raycastHit;
+							bool flag3 = collider.Raycast(ray, out raycastHit, num);
+							if (flag3)
+							{
+								float num2 = Vector3.Distance(vector, raycastHit.point);
+								bool flag4 = num2 < num;
+								if (flag4)
+								{
+									num = num2;
+									lhs = raycastHit.point;
+									vector2 = raycastHit.normal;
+								}
+							}
+						}
+					}
+				}
+				bool flag5 = lhs != Vector3.zero;
+				if (flag5)
+				{
+					this.wallCollision = true;
+					this.closestWallPoint = lhs;
+					this.closestWallNormal = vector2;
+				}
+			}
+		}
+
+		// Token: 0x0600003E RID: 62 RVA: 0x000079B0 File Offset: 0x00005BB0
+		private void FirstPersonToOriginalVariables()
+		{
+			bool flag = this.previousHeaddistance > 0f && this.headdistance == 0f;
+			if (flag)
+			{
+				this.originalNearClip = this.nearClip;
+				this.originalFieldOfView = this.fieldOfView;
+				this.originalLerping = this.lerping;
+				this.originalSmoothing = this.smoothing;
+				this.originalRotSmoothing = this.rotSmoothing;
+				this.originalYOffset = this.yOffset;
+				this.nearClip = 0.155f;
+				this.fieldOfView = 98.91f;
+				this.lerping = 1.2f;
+				this.smoothing = 1f;
+				this.rotSmoothing = 0.25f;
+				this.yOffset = 0.25f;
+			}
+			else
+			{
+				bool flag2 = this.previousHeaddistance == 0f && this.headdistance > 0f;
+				if (flag2)
+				{
+					this.nearClip = this.originalNearClip;
+					this.fieldOfView = this.originalFieldOfView;
+					this.lerping = this.originalLerping;
+					this.smoothing = this.originalSmoothing;
+					this.rotSmoothing = this.originalRotSmoothing;
+					this.yOffset = this.originalYOffset;
+				}
+			}
+			this.previousHeaddistance = this.headdistance;
+		}
+
+		// Token: 0x0600003F RID: 63 RVA: 0x00007AE8 File Offset: 0x00005CE8
+		private void CreateLogo()
+		{
+			Canvas canvas = new GameObject("LogoCanvas").AddComponent<Canvas>();
+			canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+			this.logoGameObject = new GameObject("LogoImage");
+			this.logoGameObject.transform.SetParent(canvas.transform);
+			this.logoImage = this.logoGameObject.AddComponent<Image>();
+			string text = Path.Combine(this.assemblyDirectory, "Astralis1.png");
+			Debug.Log("Attempting to load logo from path: " + text);
+			this.logoImage.sprite = this.LoadImageFromPath(text);
+			this.logoImage.rectTransform.sizeDelta = new Vector2(200f, 200f);
+			this.logoImage.rectTransform.anchoredPosition = new Vector2(0f, 140f);
+			bool flag = this.logoImage.sprite == null;
+			if (flag)
+			{
+				Debug.LogError("Failed to load sprite from path: " + text + ". Check if the file exists and the path is correct.");
+			}
+			else
+			{
+				Debug.Log("Successfully loaded logo from: " + text);
+			}
+			this.logoImage.enabled = false;
+		}
+
+		// Token: 0x06000040 RID: 64 RVA: 0x00007C0C File Offset: 0x00005E0C
+		private Sprite LoadImageFromPath(string path)
+		{
+			bool flag = !File.Exists(path);
+			Sprite result;
+			if (flag)
+			{
+				Debug.LogError("Image file not found at " + path);
+				result = null;
+			}
+			else
+			{
+				Debug.Log("Image found at: " + path);
+				Sprite sprite;
+				try
+				{
+					byte[] array = File.ReadAllBytes(path);
+					bool flag2 = array == null || array.Length == 0;
+					if (flag2)
+					{
+						Debug.LogError("Failed to read image data from file.");
+						sprite = null;
+					}
+					else
+					{
+						Texture2D texture2D = new Texture2D(2, 2);
+						bool flag3 = !texture2D.LoadImage(array);
+						if (flag3)
+						{
+							Debug.LogError("Failed to load image into Texture2D from " + path);
+							sprite = null;
+						}
+						else
+						{
+							Debug.Log("Image successfully loaded into Texture2D.");
+							sprite = Sprite.Create(texture2D, new Rect(0f, 0f, (float)texture2D.width, (float)texture2D.height), new Vector2(0.5f, 0.5f));
+						}
+					}
+				}
+				catch (Exception ex)
+				{
+					Debug.LogError("Exception while loading image: " + ex.Message);
+					sprite = null;
+				}
+				result = sprite;
+			}
+			return result;
+		}
+
+		// Token: 0x06000041 RID: 65 RVA: 0x00007D28 File Offset: 0x00005F28
+		private void CreateBlurEffect()
+		{
+			this.blurObject = GameObject.CreatePrimitive(PrimitiveType.Quad);
+			this.blurObject.name = "BlurEffect";
+			this.blurObject.transform.SetParent(null);
+			this.blurObject.transform.localPosition = Vector3.zero;
+			this.blurObject.transform.localScale = new Vector3(10f, 10f, 1f);
+			Shader shader = Shader.Find("Custom/BlurShader");
+			bool flag = shader != null;
+			if (flag)
+			{
+				this.blurMaterial = new Material(shader);
+				this.blurMaterial.SetFloat("_BlurSize", 2f);
+				this.blurObject.GetComponent<Renderer>().material = this.blurMaterial;
+				this.blurObject.SetActive(false);
+				Debug.Log("Blur effect created successfully.");
+			}
+			else
+			{
+				Debug.LogError("Failed to load BlurShader.");
+			}
+		}
+
+		// Token: 0x06000042 RID: 66 RVA: 0x00007E18 File Offset: 0x00006018
+		private Shader LoadShaderFromFile(string path)
+		{
+			Shader result;
+			try
+			{
+				bool flag = !File.Exists(path);
+				if (flag)
+				{
+					Debug.LogError("Shader file not found: " + path);
+					result = null;
+				}
+				else
+				{
+					File.ReadAllText(path);
+					Shader shader = Shader.Find("Custom/MyCustomShader");
+					bool flag2 = shader == null;
+					if (flag2)
+					{
+						Debug.LogError("Failed to create or find shader asset.");
+					}
+					result = shader;
+				}
+			}
+			catch (Exception ex)
+			{
+				Debug.LogError("Error loading shader: " + ex.Message);
+				result = null;
+			}
+			return result;
+		}
+
+		// Token: 0x06000043 RID: 67 RVA: 0x00007EB4 File Offset: 0x000060B4
+		private Texture2D LoadTextureFromFile(string fileName)
+		{
+			Texture2D result;
+			try
+			{
+				string text = Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), fileName);
+				Debug.Log("Attempting to load texture from path: " + text);
+				bool flag = File.Exists(text);
+				if (flag)
+				{
+					byte[] data = File.ReadAllBytes(text);
+					Texture2D texture2D = new Texture2D(2, 2);
+					texture2D.LoadImage(data);
+					Debug.Log("Successfully loaded texture from path: " + text);
+					result = texture2D;
+				}
+				else
+				{
+					Debug.LogError("Texture file not found at path: " + text);
+					result = null;
+				}
+			}
+			catch (Exception ex)
+			{
+				Debug.LogError("Error loading texture from file: " + ex.Message);
+				result = null;
+			}
+			return result;
+		}
+
+		// Token: 0x06000044 RID: 68 RVA: 0x00007F74 File Offset: 0x00006174
+		private void SetBackgroundTexture()
+		{
+			string text = Path.Combine(this.assemblyDirectory, "Material.jpg");
+			Debug.Log("Attempting to load background texture from path: " + text);
+			this.backgroundTexture = this.LoadTextureFromFile(text);
+		}
+
+		// Token: 0x06000045 RID: 69 RVA: 0x00007FB4 File Offset: 0x000061B4
+		private void RenderHandSphere(Dictionary<VRRig, GameObject> handSpheres, VRRig key, Vector3 handPosition, float radius, bool isColliding)
+		{
+			bool flag = key == null;
+			if (flag)
+			{
+				Debug.LogError("RenderHandSphere received a null key!");
+			}
+			else
+			{
+				bool flag2 = !handSpheres.ContainsKey(key);
+				if (flag2)
+				{
+					GameObject gameObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+					gameObject.transform.localScale = Vector3.one * radius * 2f;
+					Collider component = gameObject.GetComponent<Collider>();
+					bool flag3 = component != null;
+					if (flag3)
+					{
+						Object.Destroy(component);
+					}
+					gameObject.layer = LayerMask.NameToLayer("SphereLayer");
+					Material material = new Material(Shader.Find("Unlit/Color"));
+					gameObject.GetComponent<Renderer>().material = material;
+					handSpheres[key] = gameObject;
+				}
+				bool flag4 = !handSpheres.ContainsKey(key);
+				if (flag4)
+				{
+					Debug.LogError("Failed to create hand sphere for " + key.playerNameVisible);
+				}
+				else
+				{
+					GameObject gameObject2 = handSpheres[key];
+					gameObject2.transform.position = handPosition + new Vector3(0f, 0.01f, 0f);
+					gameObject2.GetComponent<Renderer>().material.color = (isColliding ? Color.green : Color.red);
+					bool flag5 = !this.handspheres;
+					if (flag5)
+					{
+						Object.Destroy(gameObject2);
+						handSpheres.Remove(key);
+					}
+				}
+			}
+		}
+
+		// Token: 0x06000046 RID: 70 RVA: 0x0000810C File Offset: 0x0000630C
+		private void SettingsButton()
+		{
+			float num = 48f;
+			float num2 = 240f;
+			float height = 50f;
+			float x = (float)Screen.width / 2f - this.currentWidth / 2f;
+			Rect rect = new Rect(x, (float)Screen.height / 2f, this.currentWidth, height);
+			bool flag = this.isButtonExpanded;
+			Rect rect2;
+			if (flag)
+			{
+				rect2 = new Rect((float)Screen.width / 2f - num2 / 2f, rect.y, num2, height);
+			}
+			else
+			{
+				rect2 = new Rect((float)Screen.width / 2f - num / 2f, rect.y, num, height);
+			}
+			bool flag2 = rect2.Contains(Event.current.mousePosition);
+			bool flag3 = flag2;
+			if (flag3)
+			{
+				this.isButtonExpanded = true;
+				this.targetWidth = num2;
+				this.targetFontSize = 24f;
+			}
+			else
+			{
+				this.isButtonExpanded = false;
+				this.targetWidth = num;
+				this.targetFontSize = 12f;
+			}
+			this.currentWidth = Mathf.Lerp(this.currentWidth, this.targetWidth, Time.deltaTime * this.animationSpeed);
+			this.currentFontSize = Mathf.Lerp(this.currentFontSize, this.targetFontSize, Time.deltaTime * this.animationSpeed);
+			x = (float)Screen.width / 2f - this.currentWidth / 2f;
+			rect = new Rect(x, (float)Screen.height / 2f, this.currentWidth, height);
+			this.expandedButtonRect = new Rect((float)Screen.width / 2f - num2 / 2f, rect.y, num2, height);
+			bool flag4 = flag2 && Event.current.type == EventType.MouseDown;
+			bool flag5 = flag2 && Mouse.current.leftButton.isPressed;
+			Color color = new Color(1f, 1f, 1f, 1f);
+			Color color2 = new Color(0.8f, 0.8f, 0.8f, 1f);
+			float num3 = 2f;
+			GUI.color = Color.gray;
+			this.DrawRoundedRect(new Rect(rect.x - num3, rect.y - num3, rect.width + num3 * 2f, rect.height + num3 * 2f), 1f);
+			GUI.color = ((flag4 || flag5) ? color2 : color);
+			this.DrawRoundedRect(rect, 1f);
+			bool flag6 = this.backgroundTexture != null;
+			if (flag6)
+			{
+				GUI.DrawTexture(rect, this.backgroundTexture, ScaleMode.ScaleAndCrop);
+			}
+			bool flag7 = GUI.Button(rect, "", GUIStyle.none);
+			if (flag7)
+			{
+				this.openconsole = !this.openconsole;
+				this.showGUI = !this.showGUI;
+				this.ToggleMenuObjects();
+			}
+			bool flag8 = this.currentWidth > num + 10f;
+			if (flag8)
+			{
+				GUIStyle style = new GUIStyle(GUI.skin.label)
+				{
+					alignment = TextAnchor.MiddleCenter,
+					fontSize = Mathf.RoundToInt(this.currentFontSize),
+					fontStyle = FontStyle.Bold,
+					normal = 
+					{
+						textColor = Color.white
+					}
+				};
+				GUI.Label(rect, "Settings", style);
+			}
+			bool flag9 = this.SettingsIconImage != null;
+			if (flag9)
+			{
+				GUI.DrawTexture(new Rect(rect.x + 12f, rect.y + (rect.height - 24f) / 2f, 24f, 24f), this.SettingsIconImage.sprite.texture, ScaleMode.ScaleToFit);
+			}
+			this.settignsrect = rect;
+			GUI.color = Color.white;
+		}
+
+		// Token: 0x06000047 RID: 71 RVA: 0x000084D0 File Offset: 0x000066D0
+		private void DrawRoundedRect(Rect rect, float radius)
+		{
+			Texture2D texture2D = new Texture2D(1, 1);
+			texture2D.SetPixel(0, 0, GUI.color);
+			texture2D.Apply();
+			GUI.DrawTexture(rect, texture2D);
+			GUI.BeginGroup(rect);
+			Color color = GUI.color;
+			GUI.color = new Color(1f, 1f, 1f, 0f);
+			GUI.Box(new Rect(0f, 0f, rect.width, rect.height), GUIContent.none);
+			GUI.color = color;
+			GUI.EndGroup();
+		}
+
+		// Token: 0x06000048 RID: 72 RVA: 0x00008564 File Offset: 0x00006764
+		private void CreateSettingsIcon()
+		{
+			Canvas canvas = new GameObject("ButtonCanvas").AddComponent<Canvas>();
+			canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+			canvas.sortingOrder = 2;
+			this.SettingsIconObj = new GameObject("SettingsImage");
+			this.SettingsIconObj.transform.SetParent(canvas.transform, false);
+			this.SettingsIconImage = this.SettingsIconObj.AddComponent<Image>();
+			string text = Path.Combine(this.assemblyDirectory, "SettingsIcon.png");
+			Debug.Log("Attempting to load logo from path: " + text);
+			this.SettingsIconImage.sprite = this.LoadImageFromPath(text);
+			bool flag = this.SettingsIconImage.sprite == null;
+			if (flag)
+			{
+				Debug.LogError("Failed to load sprite for SettingsIconImage.");
+			}
+			else
+			{
+				Debug.Log("Successfully loaded sprite for SettingsIconImage.");
+			}
+			this.SettingsIconImage.rectTransform.sizeDelta = new Vector2(24f, 24f);
+			this.SettingsIconImage.rectTransform.anchoredPosition = new Vector2(-1E+11f, 0f);
+			this.SettingsIconImage.enabled = false;
+			this.isLogoVisible = false;
+		}
+
+		// Token: 0x06000049 RID: 73 RVA: 0x00008688 File Offset: 0x00006888
+		private void ToggleMenuObjects()
+		{
+			this.isLogoVisible = !this.isLogoVisible;
+			this.logoImage.enabled = this.isLogoVisible;
+			this.SettingsIconImage.enabled = this.isLogoVisible;
+			this.LoadSetsImage.enabled = this.isLogoVisible;
+			this.blurObject.SetActive(this.isLogoVisible);
+		}
+
+		// Token: 0x0600004A RID: 74 RVA: 0x000086F0 File Offset: 0x000068F0
+		private void Load_SaveSettingsButton()
+		{
+			float num = 48f;
+			float num2 = 240f;
+			float height = 50f;
+			float num3 = 240f;
+			bool flag = this.isSaveButtonExpanded;
+			Rect rect;
+			if (flag)
+			{
+				rect = new Rect(this.settignsrect.x - 300f + num3 - num2 / 1f, this.settignsrect.y, num2, height);
+			}
+			else
+			{
+				rect = new Rect(this.settignsrect.x - 300f + num3 - num / 1f, this.settignsrect.y, num, height);
+			}
+			bool flag2 = rect.Contains(Event.current.mousePosition);
+			bool flag3 = flag2;
+			if (flag3)
+			{
+				this.isSaveButtonExpanded = true;
+				this.targetSaveWidth = num2;
+				this.targetSaveFontSize = 24f;
+			}
+			else
+			{
+				this.isSaveButtonExpanded = false;
+				this.targetSaveWidth = num;
+				this.targetSaveFontSize = 12f;
+			}
+			this.currentSaveWidth = Mathf.Lerp(this.currentSaveWidth, this.targetSaveWidth, Time.deltaTime * this.saveAnimationSpeed);
+			this.currentSaveFontSize = Mathf.Lerp(this.currentSaveFontSize, this.targetSaveFontSize, Time.deltaTime * this.saveAnimationSpeed);
+			float x = this.settignsrect.x - 300f + num3 - this.currentSaveWidth / 1f;
+			Rect rect2 = new Rect(x, this.settignsrect.y, this.currentSaveWidth, height);
+			bool flag4 = flag2 && Event.current.type == EventType.MouseDown;
+			bool flag5 = flag2 && Mouse.current.leftButton.isPressed;
+			Color color = new Color(1f, 1f, 1f, 1f);
+			Color color2 = new Color(0.8f, 0.8f, 0.8f, 1f);
+			float num4 = 2f;
+			GUI.color = Color.gray;
+			this.DrawRoundedRect(new Rect(rect2.x - num4, rect2.y - num4, rect2.width + num4 * 2f, rect2.height + num4 * 2f), 1f);
+			GUI.color = ((flag4 || flag5) ? color2 : color);
+			this.DrawRoundedRect(rect2, 1f);
+			bool flag6 = this.backgroundTexture != null;
+			if (flag6)
+			{
+				GUI.DrawTexture(rect2, this.backgroundTexture, ScaleMode.ScaleAndCrop);
+			}
+			bool flag7 = GUI.Button(rect2, "", GUIStyle.none);
+			if (flag7)
+			{
+				this.loader = !this.loader;
+			}
+			bool flag8 = this.currentSaveWidth > num + 10f;
+			if (flag8)
+			{
+				GUIStyle style = new GUIStyle(GUI.skin.label)
+				{
+					alignment = TextAnchor.MiddleCenter,
+					fontSize = Mathf.RoundToInt(this.currentSaveFontSize),
+					fontStyle = FontStyle.Bold,
+					normal = 
+					{
+						textColor = Color.white
+					}
+				};
+				GUI.Label(rect2, this.loader ? "Save/Load" : "Save/Load", style);
+			}
+			bool flag9 = this.LoadSetsImage != null;
+			if (flag9)
+			{
+				GUI.DrawTexture(new Rect(rect2.x + 12f, rect2.y + (rect2.height - 24f) / 2f, 24f, 24f), this.LoadSetsImage.sprite.texture, ScaleMode.ScaleToFit);
+			}
+			GUI.color = Color.white;
+		}
+
+		// Token: 0x0600004B RID: 75 RVA: 0x00008A6C File Offset: 0x00006C6C
+		private void CreateLoadSaveSettingsIcon()
+		{
+			Canvas canvas = new GameObject("ButtonCanvas").AddComponent<Canvas>();
+			canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+			canvas.sortingOrder = 2;
+			this.LoadSetsObj = new GameObject("LoadSettingsImage");
+			this.LoadSetsObj.transform.SetParent(canvas.transform, false);
+			this.LoadSetsImage = this.LoadSetsObj.AddComponent<Image>();
+			string text = Path.Combine(this.assemblyDirectory, "LoadSettingsIcon.png");
+			Debug.Log("Attempting to load logo from path: " + text);
+			this.LoadSetsImage.sprite = this.LoadImageFromPath(text);
+			bool flag = this.LoadSetsImage.sprite == null;
+			if (flag)
+			{
+				Debug.LogError("Failed to load sprite for SettingsIconImage.");
+			}
+			else
+			{
+				Debug.Log("Successfully loaded sprite for SettingsIconImage.");
+			}
+			this.LoadSetsImage.rectTransform.sizeDelta = new Vector2(24f, 24f);
+			this.LoadSetsImage.rectTransform.anchoredPosition = new Vector2(1E+11f, 0f);
+			this.LoadSetsImage.enabled = false;
+			this.isLogoVisible = false;
+		}
+
+		// Token: 0x0600004C RID: 76 RVA: 0x00008B90 File Offset: 0x00006D90
+		public void SmoothRig()
+		{
+			VRRig offlineVRRig = GorillaTagger.Instance.offlineVRRig;
+			this.leftPos = Vector3.Lerp(this.leftPos, this.leftSS, 1f - this.armLerping);
+			this.rightPos = Vector3.Lerp(this.rightPos, this.rightSS, 1f - this.armLerping);
+			this.bodyPos = Vector3.Lerp(this.bodyPos, this.bodySS, 1f - this.bodyLerping);
+			this.bodyForward = Vector3.Lerp(this.bodyForward, offlineVRRig.transform.forward, 1f - this.forwardSmoothing);
+			bool flag = (float)Time.frameCount % this.updateRate == 0f || !this.isSmoothRig;
+			if (flag)
+			{
+				this.leftSS = GTPlayer.Instance.leftControllerTransform.position;
+				this.rightSS = GTPlayer.Instance.rightControllerTransform.position;
+				this.bodySS = GTPlayer.Instance.bodyCollider.transform.position + Vector3.up / 6f;
+				this.bRotSS = GTPlayer.Instance.bodyCollider.transform.rotation;
+				this.bodyRot = GTPlayer.Instance.bodyCollider.transform.rotation;
+			}
+			bool flag2 = this.isSmoothRig;
+			if (flag2)
+			{
+				bool enabled = offlineVRRig.enabled;
+				if (enabled)
+				{
+					offlineVRRig.enabled = false;
+				}
+				offlineVRRig.transform.position = this.bodyPos;
+				Quaternion b = Quaternion.Euler(0f, this.bodyRot.eulerAngles.y, 0f);
+				offlineVRRig.transform.rotation = Quaternion.Lerp(offlineVRRig.transform.rotation, b, 1f - this.forwardSmoothing);
+				offlineVRRig.leftHand.rigTarget.transform.position = this.leftPos;
+				offlineVRRig.rightHand.rigTarget.transform.position = this.rightPos;
+				offlineVRRig.leftHand.rigTarget.transform.rotation = Quaternion.Lerp(offlineVRRig.leftHand.rigTarget.transform.rotation, GTPlayer.Instance.leftControllerTransform.rotation * Quaternion.Euler(-30f, 50f, 180f), 0.1f);
+				offlineVRRig.rightHand.rigTarget.transform.rotation = Quaternion.Lerp(offlineVRRig.rightHand.rigTarget.transform.rotation, GTPlayer.Instance.rightControllerTransform.rotation * Quaternion.Euler(-30f, -50f, 180f), 0.1f);
+			}
+			else
+			{
+				offlineVRRig.enabled = true;
+			}
+		}
+
+		// Token: 0x0600004D RID: 77 RVA: 0x00008E6C File Offset: 0x0000706C
+		public void DrawCombinedLerping()
+		{
+			float num = (this.bodyLerping + this.armLerping) / 2f;
+			num = this.DrawSlider2("<size=16>Rig Lerping</size>", ref num, 0.01f, 0.99f);
+			GUILayout.Space(10f);
+			this.bodyLerping = num;
+			this.armLerping = num;
+		}
+
+		// Token: 0x0600004E RID: 78 RVA: 0x00008EC0 File Offset: 0x000070C0
+		public float DrawSlider2(string label, ref float value, float minValue, float maxValue)
+		{
+			GUILayout.Label(label, Array.Empty<GUILayoutOption>());
+			value = GUILayout.HorizontalSlider(value, minValue, maxValue, Array.Empty<GUILayoutOption>());
+			return value;
+		}
+
+		// Token: 0x04000003 RID: 3
+		[Nullable(2)]
+		private TMP_FontAsset fontSelected;
+
+		// Token: 0x04000004 RID: 4
+		[Nullable(2)]
+		public TMP_FontAsset Header;
+
+		// Token: 0x04000005 RID: 5
+		[Nullable(2)]
+		public TMP_FontAsset Header2;
+
+		// Token: 0x04000006 RID: 6
+		[Nullable(2)]
+		public TMP_FontAsset Header3;
+
+		// Token: 0x04000007 RID: 7
+		[Nullable(2)]
+		public TMP_FontAsset Header4;
+
+		// Token: 0x04000008 RID: 8
+		[Nullable(2)]
+		public TMP_FontAsset Header5;
+
+		// Token: 0x04000009 RID: 9
+		[Nullable(2)]
+		public TMP_FontAsset Header6;
+
+		// Token: 0x0400000A RID: 10
+		[Nullable(2)]
+		public TMP_FontAsset Header7;
+
+		// Token: 0x0400000B RID: 11
+		[Nullable(2)]
+		public TMP_FontAsset Header8;
+
+		// Token: 0x0400000C RID: 12
+		public List<TMP_FontAsset> HeaderOption;
+
+		// Token: 0x0400000D RID: 13
+		private int timeofday;
+
+		// Token: 0x0400000E RID: 14
+		private Dictionary<VRRig, GameObject> leftHandSpheres;
+
+		// Token: 0x0400000F RID: 15
+		private bool handspheres;
+
+		// Token: 0x04000010 RID: 16
+		private Dictionary<VRRig, GameObject> rightHandSpheres;
+
+		// Token: 0x04000011 RID: 17
+		private float handspheresize;
+
+		// Token: 0x04000012 RID: 18
+		private float Fontsize;
+
+		// Token: 0x04000013 RID: 19
+		private bool InstantaneousVelocityLines;
+
+		// Token: 0x04000014 RID: 20
+		private Dictionary<VRRig, LineRenderer> velocityLines;
+
+		// Token: 0x04000015 RID: 21
+		[Nullable(2)]
+		private Camera camera;
+
+		// Token: 0x04000016 RID: 22
+		[Nullable(new byte[]
+		{
+			2,
+			1
+		})]
+		private VRRig[] rigs;
+
+		// Token: 0x04000017 RID: 23
+		private VRRig playa;
+
+		// Token: 0x04000018 RID: 24
+		private Vector3 cameraPositionOffset;
+
+		// Token: 0x04000019 RID: 25
+		private float nearClip;
+
+		// Token: 0x0400001A RID: 26
+		private float rotSmoothing;
+
+		// Token: 0x0400001B RID: 27
+		private float fieldOfView;
+
+		// Token: 0x0400001C RID: 28
+		private float lerping;
+
+		// Token: 0x0400001D RID: 29
+		private float riglerping;
+
+		// Token: 0x0400001E RID: 30
+		private bool showGUI;
+
+		// Token: 0x0400001F RID: 31
+		private string Room;
+
+		// Token: 0x04000020 RID: 32
+		private float headdistance;
+
+		// Token: 0x04000021 RID: 33
+		private float smoothing;
+
+		// Token: 0x04000022 RID: 34
+		private float xOffset;
+
+		// Token: 0x04000023 RID: 35
+		private float yOffset;
+
+		// Token: 0x04000024 RID: 36
+		private bool lockRotationToHead;
+
+		// Token: 0x04000025 RID: 37
+		private float fastJumpLimit;
+
+		// Token: 0x04000026 RID: 38
+		private float fastJumpMultiplier;
+
+		// Token: 0x04000027 RID: 39
+		private float slowJumpLimit;
+
+		// Token: 0x04000028 RID: 40
+		private float slowJumpMultiplier;
+
+		// Token: 0x04000029 RID: 41
+		private int infectedCount;
+
+		// Token: 0x0400002A RID: 42
+		private Dictionary<VRRig, float> maxJumpSpeed;
+
+		// Token: 0x0400002B RID: 43
+		private Dictionary<VRRig, float> jumpMultiplier;
+
+		// Token: 0x0400002C RID: 44
+		private Dictionary<VRRig, bool> leftHandCollisions;
+
+		// Token: 0x0400002D RID: 45
+		private Dictionary<VRRig, bool> rightHandCollisions;
+
+		// Token: 0x0400002E RID: 46
+		private Dictionary<VRRig, Vector3> previousLeftHandPositions;
+
+		// Token: 0x0400002F RID: 47
+		private Dictionary<VRRig, Vector3> previousRightHandPositions;
+
+		// Token: 0x04000030 RID: 48
+		private Rect windowRect;
+
+		// Token: 0x04000031 RID: 49
+		private string currentPage;
+
+		// Token: 0x04000032 RID: 50
+		private Vector2 scrollPosition;
+
+		// Token: 0x04000033 RID: 51
+		private GUIStyle headerStyle;
+
+		// Token: 0x04000034 RID: 52
+		private GUIStyle buttonStyle;
+
+		// Token: 0x04000035 RID: 53
+		private GUIStyle labelStyle;
+
+		// Token: 0x04000036 RID: 54
+		private List<string> logs;
+
+		// Token: 0x04000037 RID: 55
+		private Dictionary<string, string> debugLogVariables;
+
+		// Token: 0x04000038 RID: 56
+		private Vector2 scrollPosition2;
+
+		// Token: 0x04000039 RID: 57
+		private VRRig inspectedPlayer;
+
+		// Token: 0x0400003A RID: 58
+		[SerializeField]
+		private string moduleIdentifier;
+
+		// Token: 0x0400003B RID: 59
+		private Dictionary<int, Rect> playerInspectWindows;
+
+		// Token: 0x0400003C RID: 60
+		private Dictionary<int, bool> playerInspectOpen;
+
+		// Token: 0x0400003D RID: 61
+		private Dictionary<GTZone, bool> zoneToggles;
+
+		// Token: 0x0400003E RID: 62
+		private float bgRed;
+
+		// Token: 0x0400003F RID: 63
+		private float bgGreen;
+
+		// Token: 0x04000040 RID: 64
+		private float bgBlue;
+
+		// Token: 0x04000041 RID: 65
+		private bool nametags;
+
+		// Token: 0x04000042 RID: 66
+		public Font customFont;
+
+		// Token: 0x04000043 RID: 67
+		private bool voiceEnabled;
+
+		// Token: 0x04000044 RID: 68
+		private Dictionary<VRRig, bool> playerInfectedStatus;
+
+		// Token: 0x04000045 RID: 69
+		private Dictionary<VRRig, Astralis.PlayerData> playerInfo;
+
+		// Token: 0x04000046 RID: 70
+		private Dictionary<int, Vector2> playerScrollPositions;
+
+		// Token: 0x04000047 RID: 71
+		private Dictionary<VRRig, Vector3> previousPositions;
+
+		// Token: 0x04000048 RID: 72
+		private Dictionary<VRRig, Vector3> Velocity;
+
+		// Token: 0x04000049 RID: 73
+		private Dictionary<VRRig, Vector3> LeftHandVelocity;
+
+		// Token: 0x0400004A RID: 74
+		private Dictionary<VRRig, Vector3> RightHandVelocity;
+
+		// Token: 0x0400004B RID: 75
+		public string playerName;
+
+		// Token: 0x0400004C RID: 76
+		public int actorNumber;
+
+		// Token: 0x0400004D RID: 77
+		public string userId;
+
+		// Token: 0x0400004E RID: 78
+		public Color color;
+
+		// Token: 0x0400004F RID: 79
+		public Vector3 position;
+
+		// Token: 0x04000050 RID: 80
+		public Vector3 leftHandPosition;
+
+		// Token: 0x04000051 RID: 81
+		public Vector3 rightHandPosition;
+
+		// Token: 0x04000052 RID: 82
+		public bool leftHandCollision;
+
+		// Token: 0x04000053 RID: 83
+		public bool rightHandCollision;
+
+		// Token: 0x04000054 RID: 84
+		public bool isInfected;
+
+		// Token: 0x04000055 RID: 85
+		public bool Wasd;
+
+		// Token: 0x04000056 RID: 86
+		private float wasdSpeed;
+
+		// Token: 0x04000057 RID: 87
+		private float subThingyZ;
+
+		// Token: 0x04000058 RID: 88
+		private float subThingy;
+
+		// Token: 0x04000059 RID: 89
+		private float startY;
+
+		// Token: 0x0400005A RID: 90
+		private float startX;
+
+		// Token: 0x0400005B RID: 91
+		private bool lockheadroll;
+
+		// Token: 0x0400005C RID: 92
+		private bool isInfection;
+
+		// Token: 0x0400005D RID: 93
+		private VRRig vrrig;
+
+		// Token: 0x0400005E RID: 94
+		private Dictionary<VRRig, Vector3> leftHandPositions;
+
+		// Token: 0x0400005F RID: 95
+		private Dictionary<VRRig, float> leftHandRadii;
+
+		// Token: 0x04000060 RID: 96
+		private Dictionary<VRRig, Vector3> rightHandPositions;
+
+		// Token: 0x04000061 RID: 97
+		private Dictionary<VRRig, float> rightHandRadii;
+
+		// Token: 0x04000062 RID: 98
+		private Dictionary<VRRig, float> preds3Left;
+
+		// Token: 0x04000063 RID: 99
+		private Dictionary<VRRig, int> preds4Left;
+
+		// Token: 0x04000064 RID: 100
+		private Dictionary<VRRig, float> preds3Right;
+
+		// Token: 0x04000065 RID: 101
+		private Dictionary<VRRig, int> preds4Right;
+
+		// Token: 0x04000066 RID: 102
+		private Dictionary<VRRig, float> averagePreds;
+
+		// Token: 0x04000067 RID: 103
+		private Dictionary<VRRig, float> maxPreds;
+
+		// Token: 0x04000068 RID: 104
+		private Dictionary<VRRig, float> preds1Left;
+
+		// Token: 0x04000069 RID: 105
+		private Dictionary<VRRig, float> preds1Right;
+
+		// Token: 0x0400006A RID: 106
+		private Dictionary<VRRig, float> preds2Left;
+
+		// Token: 0x0400006B RID: 107
+		private Dictionary<VRRig, float> preds2Right;
+
+		// Token: 0x0400006C RID: 108
+		public int maxPoints;
+
+		// Token: 0x0400006D RID: 109
+		public int predictionSteps;
+
+		// Token: 0x0400006E RID: 110
+		public float timeStep;
+
+		// Token: 0x0400006F RID: 111
+		public float gravity;
+
+		// Token: 0x04000070 RID: 112
+		private Dictionary<VRRig, LineRenderer> playerTrajectories;
+
+		// Token: 0x04000071 RID: 113
+		private Dictionary<VRRig, List<Vector3>> pastPositions;
+
+		// Token: 0x04000072 RID: 114
+		private bool DrawTrajectory;
+
+		// Token: 0x04000073 RID: 115
+		private Dictionary<VRRig, float> preds5;
+
+		// Token: 0x04000074 RID: 116
+		private Dictionary<VRRig, bool> recalculatepreds;
+
+		// Token: 0x04000075 RID: 117
+		private float minSpectateTime;
+
+		// Token: 0x04000076 RID: 118
+		private float movementCheckInterval;
+
+		// Token: 0x04000077 RID: 119
+		private float movementThreshold;
+
+		// Token: 0x04000078 RID: 120
+		private float infectedDistanceThreshold;
+
+		// Token: 0x04000079 RID: 121
+		private float followSpeedMin;
+
+		// Token: 0x0400007A RID: 122
+		private float cameraDistance;
+
+		// Token: 0x0400007B RID: 123
+		private float cameraHeightOffset;
+
+		// Token: 0x0400007C RID: 124
+		private float cameraWallRepositionDistance;
+
+		// Token: 0x0400007D RID: 125
+		private float cameraInfectedDistance;
+
+		// Token: 0x0400007E RID: 126
+		private float cameraNearClipMin;
+
+		// Token: 0x0400007F RID: 127
+		private bool dosmartCasting;
+
+		// Token: 0x04000080 RID: 128
+		private VRRig currentSpectatedPlayer;
+
+		// Token: 0x04000081 RID: 129
+		private float spectateStartTime;
+
+		// Token: 0x04000082 RID: 130
+		private float lastMovementCheckTime;
+
+		// Token: 0x04000083 RID: 131
+		private float lastMovementMagnitude;
+
+		// Token: 0x04000084 RID: 132
+		private bool isSwitchingPlayer;
+
+		// Token: 0x04000085 RID: 133
+		private Coroutine switchPlayerCoroutine;
+
+		// Token: 0x04000086 RID: 134
+		private bool isspectatedplayerinfected;
+
+		// Token: 0x04000087 RID: 135
+		private float cameraSmoothFactor;
+
+		// Token: 0x04000088 RID: 136
+		private float lastIdleTime;
+
+		// Token: 0x04000089 RID: 137
+		private VRRig originalInfectedTarget;
+
+		// Token: 0x0400008A RID: 138
+		private bool tiltToInfected;
+
+		// Token: 0x0400008B RID: 139
+		private float wallcheckdistance;
+
+		// Token: 0x0400008C RID: 140
+		private readonly HashSet<string> validWallNames;
+
+		// Token: 0x0400008D RID: 141
+		private bool wallrepositioning;
+
+		// Token: 0x0400008E RID: 142
+		private bool wallCollision;
+
+		// Token: 0x0400008F RID: 143
+		private RaycastHit raycastHitResult;
+
+		// Token: 0x04000090 RID: 144
+		private Vector3 closestWallPoint;
+
+		// Token: 0x04000091 RID: 145
+		private Vector3 closestWallNormal;
+
+		// Token: 0x04000092 RID: 146
+		private bool lockheadrollexceptforY;
+
+		// Token: 0x04000093 RID: 147
+		private float originalNearClip;
+
+		// Token: 0x04000094 RID: 148
+		private float originalFieldOfView;
+
+		// Token: 0x04000095 RID: 149
+		private float originalLerping;
+
+		// Token: 0x04000096 RID: 150
+		private float originalSmoothing;
+
+		// Token: 0x04000097 RID: 151
+		private float originalRotSmoothing;
+
+		// Token: 0x04000098 RID: 152
+		private float originalYOffset;
+
+		// Token: 0x04000099 RID: 153
+		private bool originalValuesStored;
+
+		// Token: 0x0400009A RID: 154
+		private float previousHeaddistance;
+
+		// Token: 0x0400009B RID: 155
+		private bool isLogoVisible;
+
+		// Token: 0x0400009C RID: 156
+		private GameObject logoGameObject;
+
+		// Token: 0x0400009D RID: 157
+		private Image logoImage;
+
+		// Token: 0x0400009E RID: 158
+		private Material blurMaterial;
+
+		// Token: 0x0400009F RID: 159
+		private GameObject blurObject;
+
+		// Token: 0x040000A0 RID: 160
+		private GameObject canvasObject;
+
+		// Token: 0x040000A1 RID: 161
+		private Texture2D backgroundTexture;
+
+		// Token: 0x040000A2 RID: 162
+		private bool testing;
+
+		// Token: 0x040000A3 RID: 163
+		private bool xoffsetthirdperson;
+
+		// Token: 0x040000A4 RID: 164
+		private bool normaloffsets;
+
+		// Token: 0x040000A5 RID: 165
+		private bool offsetaroundplayer;
+
+		// Token: 0x040000A6 RID: 166
+		private bool openconsole;
+
+		// Token: 0x040000A7 RID: 167
+		private bool loader;
+
+		// Token: 0x040000A8 RID: 168
+		private GameObject SettingsIconObj;
+
+		// Token: 0x040000A9 RID: 169
+		private Image SettingsIconImage;
+
+		// Token: 0x040000AA RID: 170
+		private Rect settignsrect;
+
+		// Token: 0x040000AB RID: 171
+		private GameObject LoadSetsObj;
+
+		// Token: 0x040000AC RID: 172
+		private Image LoadSetsImage;
+
+		// Token: 0x040000AD RID: 173
+		private Rect expandedButtonRect;
+
+		// Token: 0x040000AE RID: 174
+		private float currentWidth;
+
+		// Token: 0x040000AF RID: 175
+		private float targetWidth;
+
+		// Token: 0x040000B0 RID: 176
+		private float animationSpeed;
+
+		// Token: 0x040000B1 RID: 177
+		private float currentFontSize;
+
+		// Token: 0x040000B2 RID: 178
+		private float targetFontSize;
+
+		// Token: 0x040000B3 RID: 179
+		private float currentSaveWidth;
+
+		// Token: 0x040000B4 RID: 180
+		private float targetSaveWidth;
+
+		// Token: 0x040000B5 RID: 181
+		private float currentSaveFontSize;
+
+		// Token: 0x040000B6 RID: 182
+		private float targetSaveFontSize;
+
+		// Token: 0x040000B7 RID: 183
+		private float saveAnimationSpeed;
+
+		// Token: 0x040000B8 RID: 184
+		private Rect expandedSaveButtonRect;
+
+		// Token: 0x040000B9 RID: 185
+		private bool isSaveButtonExpanded;
+
+		// Token: 0x040000BA RID: 186
+		private bool isButtonExpanded;
+
+		// Token: 0x040000BB RID: 187
+		private Vector3 bodyForward;
+
+		// Token: 0x040000BC RID: 188
+		private bool isSmoothRig;
+
+		// Token: 0x040000BD RID: 189
+		public bool selfcasttest;
+
+		// Token: 0x040000BE RID: 190
+		private float updateRate = 10f;
+
+		// Token: 0x040000BF RID: 191
+		private Vector3 leftPos;
+
+		// Token: 0x040000C0 RID: 192
+		private Vector3 rightPos;
+
+		// Token: 0x040000C1 RID: 193
+		private Vector3 bodyPos;
+
+		// Token: 0x040000C2 RID: 194
+		private Vector3 leftSS;
+
+		// Token: 0x040000C3 RID: 195
+		private Vector3 rightSS;
+
+		// Token: 0x040000C4 RID: 196
+		private Vector3 bodySS;
+
+		// Token: 0x040000C5 RID: 197
+		private Quaternion bodyRot;
+
+		// Token: 0x040000C6 RID: 198
+		private Quaternion leftRot;
+
+		// Token: 0x040000C7 RID: 199
+		private Quaternion rightRot;
+
+		// Token: 0x040000C8 RID: 200
+		private Quaternion bRotSS;
+
+		// Token: 0x040000C9 RID: 201
+		private Quaternion rRotSS;
+
+		// Token: 0x040000CA RID: 202
+		private Quaternion headSS;
+
+		// Token: 0x040000CB RID: 203
+		private float forwardSmoothing = 0.5f;
+
+		// Token: 0x040000CC RID: 204
+		private float bodyLerping = 0.8f;
+
+		// Token: 0x040000CD RID: 205
+		private float armLerping = 0.8f;
+
+		// Token: 0x040000CE RID: 206
+		private Dictionary<GameModeType, bool> gamemodeToggles;
+
+		// Token: 0x040000CF RID: 207
+		private GameModeType selectedGameMode;
+
+		// Token: 0x040000D0 RID: 208
+		private string assemblyDirectory;
+
+		// Token: 0x040000D1 RID: 209
+		public TMP_FontAsset GorillaTagFont;
+
+		// Token: 0x02000007 RID: 7
+		[Nullable(0)]
+		public class PlayerData
+		{
+			// Token: 0x06000051 RID: 81 RVA: 0x00008F18 File Offset: 0x00007118
+			public PlayerData(string playerName, int actorNumber, string userId, Color color, Vector3 position, Vector3 velocity, Vector3 leftHandVelocity, Vector3 rightHandVelocity, Vector3 leftHandPosition, Vector3 rightHandPosition, bool leftHandCollision, bool rightHandCollision, bool isInfected, float maxJumpSpeed, float jumpMultiplier, float averagePreds, float maxPreds)
+			{
+				this.playerName = playerName;
+				this.actorNumber = actorNumber;
+				this.userId = userId;
+				this.color = color;
+				this.position = position;
+				this.velocity = velocity;
+				this.leftHandVelocity = leftHandVelocity;
+				this.rightHandVelocity = rightHandVelocity;
+				this.leftHandPosition = leftHandPosition;
+				this.rightHandPosition = rightHandPosition;
+				this.leftHandCollision = leftHandCollision;
+				this.rightHandCollision = rightHandCollision;
+				this.isInfected = isInfected;
+				this.maxJumpSpeed = maxJumpSpeed;
+				this.jumpMultiplier = jumpMultiplier;
+				this.averagePreds = averagePreds;
+				this.maxPreds = maxPreds;
+			}
+
+			// Token: 0x040000D2 RID: 210
+			public string playerName;
+
+			// Token: 0x040000D3 RID: 211
+			public int actorNumber;
+
+			// Token: 0x040000D4 RID: 212
+			public string userId;
+
+			// Token: 0x040000D5 RID: 213
+			public Color color;
+
+			// Token: 0x040000D6 RID: 214
+			public Vector3 position;
+
+			// Token: 0x040000D7 RID: 215
+			public Vector3 leftHandPosition;
+
+			// Token: 0x040000D8 RID: 216
+			public Vector3 rightHandPosition;
+
+			// Token: 0x040000D9 RID: 217
+			public bool leftHandCollision;
+
+			// Token: 0x040000DA RID: 218
+			public bool rightHandCollision;
+
+			// Token: 0x040000DB RID: 219
+			public bool isInfected;
+
+			// Token: 0x040000DC RID: 220
+			public Vector3 velocity;
+
+			// Token: 0x040000DD RID: 221
+			public Vector3 leftHandVelocity;
+
+			// Token: 0x040000DE RID: 222
+			public Vector3 rightHandVelocity;
+
+			// Token: 0x040000DF RID: 223
+			public float maxJumpSpeed;
+
+			// Token: 0x040000E0 RID: 224
+			public float jumpMultiplier;
+
+			// Token: 0x040000E1 RID: 225
+			public float averagePreds;
+
+			// Token: 0x040000E2 RID: 226
+			public float maxPreds;
+		}
+
+		// Token: 0x02000008 RID: 8
+		[NullableContext(0)]
+		[HarmonyPatch(typeof(VRRig), "OnDisable")]
+		public class RigPatcher
+		{
+			// Token: 0x06000052 RID: 82 RVA: 0x00008FB4 File Offset: 0x000071B4
+			[NullableContext(1)]
+			[HarmonyPrefix]
+			public static bool Prefix(VRRig __instance)
+			{
+				Debug.Log("Harmony patc? disable");
+				return __instance != GorillaTagger.Instance.offlineVRRig;
+			}
+		}
+
+		// Token: 0x02000009 RID: 9
+		[NullableContext(0)]
+		[HarmonyPatch(typeof(VRRig), "OnEnable")]
+		public class RigPatcher2
+		{
+			// Token: 0x06000054 RID: 84 RVA: 0x00008FEC File Offset: 0x000071EC
+			[NullableContext(1)]
+			[HarmonyPrefix]
+			public static bool Prefix(VRRig __instance)
+			{
+				Debug.Log("Harmony patc? enable");
+				return __instance != GorillaTagger.Instance.offlineVRRig || Time.frameCount < 100;
+			}
+		}
+
+		// Token: 0x0200000A RID: 10
+		[NullableContext(0)]
+		public class AstralisRigTracker : MonoBehaviour
+		{
+			// Token: 0x06000056 RID: 86 RVA: 0x00009034 File Offset: 0x00007234
+			private void Start()
+			{
+				this.vrRig = base.GetComponent<VRRig>();
+				this.lastPosition = base.transform.position;
+				this.lastUpdateTime = Time.time;
+				bool flag = this.vrRig != null;
+				if (flag)
+				{
+					Debug.Log("Astralis: RigTracker started for " + this.vrRig.playerNameVisible);
+				}
+			}
+
+			// Token: 0x06000057 RID: 87 RVA: 0x00009098 File Offset: 0x00007298
+			private void Update()
+			{
+				bool flag = this.vrRig == null;
+				if (!flag)
+				{
+					float num = Time.time - this.lastUpdateTime;
+					bool flag2 = num > 0f;
+					if (flag2)
+					{
+						Vector3 position = base.transform.position;
+						float num2 = Vector3.Distance(this.lastPosition, position);
+						this.customSpeed = num2 / num;
+						this.lastPosition = position;
+						this.lastUpdateTime = Time.time;
+					}
+					bool flag3 = this.customSpeed > 10f;
+					if (flag3)
+					{
+						this.isTracked = true;
+					}
+					else
+					{
+						this.isTracked = false;
+					}
+				}
+			}
+
+			// Token: 0x06000058 RID: 88 RVA: 0x00009130 File Offset: 0x00007330
+			public void ApplyCustomModifications()
+			{
+				bool flag = this.vrRig == null;
+				if (!flag)
+				{
+					bool flag2 = this.isTracked;
+					if (flag2)
+					{
+						Debug.Log("Astralis: Applying tracking effects to " + this.vrRig.playerNameVisible);
+					}
+				}
+			}
+
+			// Token: 0x06000059 RID: 89 RVA: 0x00009178 File Offset: 0x00007378
+			public void ResetModifications()
+			{
+				bool flag = this.vrRig == null;
+				if (!flag)
+				{
+					this.isTracked = false;
+					this.customSpeed = 1f;
+				}
+			}
+
+			// Token: 0x040000E3 RID: 227
+			[Nullable(1)]
+			private VRRig vrRig;
+
+			// Token: 0x040000E4 RID: 228
+			private Vector3 lastPosition;
+
+			// Token: 0x040000E5 RID: 229
+			private float lastUpdateTime;
+
+			// Token: 0x040000E6 RID: 230
+			public bool isTracked = false;
+
+			// Token: 0x040000E7 RID: 231
+			public float customSpeed = 1f;
+		}
+	}
+}

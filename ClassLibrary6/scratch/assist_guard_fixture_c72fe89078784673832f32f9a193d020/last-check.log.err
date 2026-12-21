@@ -1,0 +1,9 @@
+Audited assist missing required gate: !active || !enableBranches || !enableBranchAssist || !branchAssistLatch.Armed
+At C:\Users\awilk\Downloads\auto branch-20261010T225230Z-1-001-20261012T235017Z-1-001\auto 
+branch-20261010T225230Z-1-001\auto branch\ClassLibrary6\check_natural_motion.ps1:69 char:45
++ ... tains($gate)) { throw "Audited assist missing required gate: $gate" }
++                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Audited assist ...sistLatch.Armed:String) [], RuntimeException
+    + FullyQualifiedErrorId : Audited assist missing required gate: !active || !enableBranches || !enableBranchAssist  
+   || !branchAssistLatch.Armed
+ 

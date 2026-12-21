@@ -1,0 +1,11 @@
+AUTOBRANCH LOCAL FAILURE REPORT v1
+UTC: 2026-10-21T02:02:34.1650989Z | session=before-first-frame | build=fixture-build
+Observed events: locomotion_exception: FixtureException | BeforeFirstFrame
+Heuristics flag symptoms, NOT proven causes. Natural gravity, intentional releases, gaze changes and external collisions may explain them.
+Local only. No accounts, player names, room codes or network capture. Position/surface names and movement timing are included; review before sharing.
+Capture: every solver result in a 1024-frame ring; report selects ~80 timeline frames plus exact event frames across its window; rolling JSONL ~20Hz plus controller/contact transitions.
+Limits: 3 x 4194304 byte traces, 12 incident reports + latest; droppedJobs=0; failedWrites=0
+Vectors world-space meters, motion m/s, time=unscaled monotonic seconds, deadlineRemaining=scaled game seconds. bodyStep=pre-solver palm minus applied palm, NOT actual body motion.
+Compact timeline uses up to 40 evenly spaced frames + 40 controller/contact/guard transitions (first/last always retained). Full structured frames are in trace*.jsonl.
+Hand flags=C contact/P previous/S sliding/W wood/V valid/U consumed/T transfer/B placement-blocked/G solver-blocked; missing applied is not a zero command.
+END REPORT | includedFrames=0 | availableFrames=0 | extraThinned=0 | droppedJobs=0

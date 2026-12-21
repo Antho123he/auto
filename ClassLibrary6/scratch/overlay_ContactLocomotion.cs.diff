@@ -1,0 +1,129 @@
+--- before/ContactLocomotion.cs
+
++++ ContactLocomotion.cs
+
+@@ -226,6 +226,7 @@
+
+ 			contactMotionNotice = "Contact stalled/reversed: reacquiring (not a successful push)";
+ 			currentLocomotionState = contactMotionNotice + (blockedHandCommands > 0 ? " / command blocked" : " / native traction or reach");
+ 		}
++		SampleMovementOverlay(active);
+ 		CaptureLocomotionDiagnostics(active);
+ 	}
+ 
+@@ -559,6 +560,7 @@
+
+ 			nextBranchPlanRetry = Time.time + 0.15f;
+ 			lastBranchPlanGaze = gaze;
+ 			ReleaseWallHand(!supportRight, gaze, scale);
++			NoteMovementGeometry("local wood replant not acquired");
+ 			contactMotionNotice = "Local wood replant unavailable: retaining support / retrying gaze";
+ 			return true;
+ 		}
+@@ -1261,6 +1263,7 @@
+
+ 			var support = supportRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+ 			SetHandPlacement(supportRight, support.GetLastPosition(), SurfaceRotation(gaze, normal), GetHandReach(supportRight, scale) / scale, true);
+ 			ReleaseWallHand(!supportRight, gaze, scale);
++			NoteMovementGeometry("top patch unreachable or route obstructed");
+ 			contactMotionNotice = "Under-branch: top unreachable/obstructed, retaining support";
+ 			return true;
+ 		}
+@@ -1285,6 +1288,7 @@
+
+ 			ReleaseWallHand(branchWrapRight, gaze, scale);
+ 			if (support.isColliding) SetHandPlacement(branchWrapSupportRight, support.GetLastPosition(),
+ 				SurfaceRotation(gaze, support.lastHitInfo.normal), GetHandReach(branchWrapSupportRight, scale) / scale, true);
++			if (gaze.y > 0.15f) NoteMovementGeometry("top reach timed out or left arm envelope");
+ 			branchWrapCollider = null;
+ 			contactMotionNotice = "Top reach canceled/unreachable: retaining real support";
+ 			return true;
+@@ -1314,6 +1318,7 @@
+
+ 		{
+ 			branchWrapCollider = null;
+ 			ReleaseWallHand(branchWrapRight, gaze, scale);
++			NoteMovementGeometry("top reach path obstructed");
+ 			contactMotionNotice = "Top reach path obstructed: canceled";
+ 			return true;
+ 		}
+@@ -1404,6 +1409,7 @@
+
+ 				plannedBranchCatch = default;
+ 				nextBranchPlanRetry = Time.time + 0.15f;
+ 				lastBranchPlanGaze = forward;
++				NoteMovementGeometry("lower branch outside checked drop corridor");
+ 				contactMotionNotice = "Lower branch outside drop corridor: retaining support";
+ 				return;
+ 			}
+@@ -1470,6 +1476,7 @@
+
+ 			{
+ 				failedHandoffCollider = branchSwingCollider;
+ 				failedHandoffPoint = proposed;
++				NoteMovementGeometry("nearby branch handoff not acquired in time");
+ 				failedHandoffUntil = Time.time + 0.45f;
+ 				reachableHandoffCollider = null;
+ 				ReleaseWallHand(!handRight, forward, scale);
+@@ -1540,6 +1547,7 @@
+
+ 			nextBranchReplantScan = 0f;
+ 			branchReplantTargetValid = false;
+ 			branchReplantSupportRight = handRight;
++			NoteMovementGeometry("no verified gaze-directed catch route");
+ 			contactMotionNotice = "No safe gaze-directed catch: trying a verified local replant, not a blind launch";
+ 			contactTravelIntent = Vector3.zero;
+ 			var supportHand = handRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+@@ -1771,6 +1779,7 @@
+
+ 					contactTravelIntent = Vector3.zero;
+ 					contactTransferPush = false;
+ 					SetHandPlacement(active, from, SurfaceRotation(branchLaunchDirection, localNormal), GetHandReach(active, scale) / scale, true);
++					NoteMovementGeometry("bark edge: no verified stroke continuation");
+ 					contactMotionNotice = "Branch edge: retaining contact / awaiting catch corridor";
+ 				}
+ 			}
+@@ -1914,6 +1923,9 @@
+
+ 		}
+ 		if (lockedBranchTarget != Vector3.zero && Time.time > (branchCatchDeadline > 0f ? branchCatchDeadline : lockedTargetTime + 1.65f))
+ 		{
++			// A planning/acquisition expiry is not a failed airborne branch catch.
++			if (branchCatchDeadline > 0f) NoteMovementCatchMiss();
++			else NoteMovementGeometry("unreleased catch acquisition expired");
+ 			contactMotionNotice = "Transfer missed: reacquiring a reachable branch";
+ 			lockedBranchTarget = targetedNextBranch = Vector3.zero;
+ 			plannedBranchCatch = default;
+@@ -2045,7 +2057,11 @@
+
+ 			best = hit;
+ 		}
+ 		nextWallManeuverRetry = Time.time + 0.15f;
+-		if (best.collider == null) return;
++		if (best.collider == null)
++		{
++			NoteMovementGeometry("wall point: no reachable clear receiving patch");
++			return;
++		}
+ 		wallManeuverSource = collider;
+ 		wallManeuverPlant = best;
+ 		wallManeuverSupportRight = supportRight;
+@@ -2070,6 +2086,8 @@
+
+ 		if (!enableWalls || plant.collider == null || Vector3.Dot(gaze, wallManeuverTravel) < -0.2f
+ 			|| (!received && ContactStroke.WallManeuverExpired(Time.time - wallManeuverStarted)))
+ 		{
++			if (enableWalls && plant.collider != null && Vector3.Dot(gaze, wallManeuverTravel) >= -0.2f)
++				NoteMovementGeometry("corner/ledge receiver acquisition timed out");
+ 			wallManeuverSource = null;
+ 			nextWallManeuverRetry = Time.time + 0.20f;
+ 			ReleaseWallHand(!active, gaze, scale);
+@@ -2748,6 +2766,7 @@
+
+ 
+ 	public static void ResetContactStrokes()
+ 	{
++		ResetMovementOverlaySignals();
+ 		branchSwingCollider = null;
+ 		branchWrapCollider = automaticWoodCollider = failedWoodCollider = releasedWoodCollider = landedBranchCollider = null;
+ 		nextBranchSupportScan = 0f;

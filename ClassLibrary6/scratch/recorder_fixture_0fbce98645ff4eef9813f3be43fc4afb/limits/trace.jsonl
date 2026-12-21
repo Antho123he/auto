@@ -1,0 +1,6 @@
+{"schema":1,"kind":"report","session":"20261021T234048034Z-e611edd7","build":"fixture-build","message":"manual: manual-3 | session event times: activation_started@0.000","droppedJobs":0}
+{"schema":1,"kind":"report","session":"20261021T234048034Z-e611edd7","build":"fixture-build","message":"manual: manual-4 | session event times: activation_started@0.000","droppedJobs":0}
+{"schema":1,"kind":"report","session":"20261021T234048034Z-e611edd7","build":"fixture-build","message":"manual: manual-5 | session event times: activation_started@0.000","droppedJobs":0}
+{"schema":1,"kind":"report","session":"20261021T234048034Z-e611edd7","build":"fixture-build","message":"manual: manual-6 | session event times: activation_started@0.000","droppedJobs":0}
+{"schema":1,"kind":"report","session":"20261021T234048034Z-e611edd7","build":"fixture-build","message":"manual: manual-7 | session event times: activation_started@0.000","droppedJobs":0}
+{"schema":1,"kind":"report","session":"20261021T234048034Z-e611edd7","build":"fixture-build","message":"plugin_disabled_or_quit (last six seconds; partial post-event context if stopped early) | session event times: activation_started@0.000","droppedJobs":0}

@@ -1,0 +1,220 @@
+--- ClassLibrary6/scratch/freeze_before/ContactLocomotion.cs.before	2026-10-12 15:52:22.639675300 -0400
++++ ClassLibrary6/ContactLocomotion.cs	2026-10-12 16:08:23.045488100 -0400
+@@ -101,6 +101,9 @@
+ 	private static float failedWoodUntil;
+ 	private static bool branchNeedsReplant;
+ 	private static float branchReplantStarted;
++	private static float nextBranchReplantScan;
++	private static Vector3 branchReplantPoint, branchReplantNormal;
++	private static bool branchReplantTargetValid;
+ 	private static bool branchReplantSupportRight;
+ 	private static Collider? releasedWoodCollider;
+ 	private static Vector3 releasedWoodPoint;
+@@ -181,8 +184,8 @@
+ 			// Keep the native rig-follow component for an idle support. Deliberate
+ 			// strokes/releases stay fixed-world and still use the intent guard above.
+ 			Vector3 drift = supportRigDrift + GTPlayer.Instance.transform.position - commandFrameRig;
+-			Vector3 tracked = ContactStroke.ClampReach(palm + ContactStroke.SupportTrackingOffset(drift, scale, Time.deltaTime),
+-				head, GetHandReach(right, scale));
++			Vector3 tracked = ContactStroke.ClampReach(ContactStroke.SupportContactTarget(hand.GetLastPosition(),
++				hand.lastHitInfo.normal, drift, PalmRadius(scale), scale, Time.deltaTime), head, GetHandReach(right, scale));
+ 			trackingOffset = tracked - palm;
+ 			palm = tracked;
+ 		}
+@@ -524,11 +527,14 @@
+ 	{
+ 		var support = supportRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+ 		var receiving = supportRight ? GTPlayer.Instance.LeftHand : GTPlayer.Instance.RightHand;
+-		if (receiving.isColliding && IsBranchSurface(receiving.lastHitInfo.collider, receiving.lastHitInfo.point, scale)
+-			&& ContactStroke.IsUsefulBranchContact(receiving.lastHitInfo.normal, gaze))
++		if (receiving.isColliding && receiving.wasColliding
++			&& IsBranchSurface(receiving.lastHitInfo.collider, receiving.lastHitInfo.point, scale)
++			&& ContactStroke.IsUsefulBranchContact(receiving.lastHitInfo.normal, gaze)
++			&& ContactStroke.IsUsefulReplant(support.lastHitInfo.point, receiving.lastHitInfo.point, gaze, scale))
+ 		{
+ 			ReleaseWallHand(supportRight, gaze, scale);
+ 			branchNeedsReplant = false;
++			branchReplantTargetValid = false;
+ 			settlingBranchCollider = null;
+ 			lastBranchHandRight = supportRight;
+ 			contactMotionNotice = "Real wood support handoff: retrying directional hit";
+@@ -536,13 +542,42 @@
+ 		}
+ 		contactTravelIntent = Vector3.zero;
+ 		SetHandPlacement(supportRight, support.GetLastPosition(), SurfaceRotation(gaze, support.lastHitInfo.normal), GetHandReach(supportRight, scale) / scale, true);
++		if (Time.time - branchReplantStarted > 0.35f)
++		{
++			branchNeedsReplant = false;
++			nextBranchPlanRetry = Time.time + 0.15f;
++			lastBranchPlanGaze = gaze;
++			ReleaseWallHand(!supportRight, gaze, scale);
++			contactMotionNotice = "Local wood replant unavailable: retaining support / retrying gaze";
++			return true;
++		}
++		if (branchReplantTargetValid)
++		{
++			branchReplantTargetValid = ContactStroke.IsUsefulReplant(support.lastHitInfo.point, branchReplantPoint, gaze, scale)
++				&& TryPlaceBranchAcquisition(!supportRight, branchReplantPoint + branchReplantNormal * ContactStroke.PalmStandoff(PalmRadius(scale)),
++					support.lastHitInfo.collider, branchReplantPoint, gaze, scale);
++			if (!branchReplantTargetValid) ReleaseWallHand(!supportRight, gaze, scale);
++			contactMotionNotice = "No safe transfer: holding support / acquiring useful local palm";
++			return true;
++		}
++		if (Time.time < nextBranchReplantScan)
++		{
++			ReleaseWallHand(!supportRight, gaze, scale);
++			contactMotionNotice = "No safe transfer: holding support / acquiring useful local palm";
++			return true;
++		}
++		nextBranchReplantScan = Time.time + 0.06f;
+ 		Vector3 head = GorillaTagger.Instance.headCollider.transform.position;
+-		Vector3 towardHead = Vector3.ProjectOnPlane(head - support.GetLastPosition(), support.lastHitInfo.normal).normalized;
+-		Vector3 probe = support.lastHitInfo.point + towardHead * (0.12f * scale);
++		Vector3 along = Vector3.ProjectOnPlane(gaze, support.lastHitInfo.normal).normalized;
++		Vector3 probe = support.lastHitInfo.point + along * (0.18f * scale);
+ 		bool found = false;
+ 		if (TryProjectContact(support.lastHitInfo.collider, probe, support.lastHitInfo.normal, scale, out var point, out var normal)
+-			&& ContactStroke.IsUsefulBranchContact(normal, gaze))
++			&& ContactStroke.IsUsefulBranchContact(normal, gaze)
++			&& ContactStroke.IsUsefulReplant(support.lastHitInfo.point, point, gaze, scale))
++		{
+ 			found = TryPlaceBranchAcquisition(!supportRight, point + normal * ContactStroke.PalmStandoff(PalmRadius(scale)), support.lastHitInfo.collider, point, gaze, scale);
++			if (found) { branchReplantPoint = point; branchReplantNormal = normal; }
++		}
+ 		// Search a small patch on the SAME physical limb, not its collider center.
+ 		// Different faces/tips can supply upward or sideways leverage without a marker.
+ 		for (int i = 0; !found && i < 27; i++)
+@@ -550,19 +585,15 @@
+ 			Vector3 sample = support.lastHitInfo.point + new Vector3(i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1) * (0.18f * scale);
+ 			Vector3 ray = sample - head;
+ 			if (!support.lastHitInfo.collider.Raycast(new Ray(head, ray.normalized), out var hit, ray.magnitude + 0.2f * scale)
+-				|| !ContactStroke.IsUsefulBranchContact(hit.normal, gaze)) continue;
++				|| !ContactStroke.IsUsefulBranchContact(hit.normal, gaze)
++				|| !ContactStroke.IsUsefulReplant(support.lastHitInfo.point, hit.point, gaze, scale)) continue;
+ 			Vector3 goal = hit.point + hit.normal * ContactStroke.PalmStandoff(PalmRadius(scale));
+ 			if (Vector3.Distance(head, goal) > GetHandReach(!supportRight, scale)) continue;
+ 			found = TryPlaceBranchAcquisition(!supportRight, goal, support.lastHitInfo.collider, hit.point, gaze, scale);
++			if (found) { branchReplantPoint = hit.point; branchReplantNormal = hit.normal; }
+ 		}
++		branchReplantTargetValid = found;
+ 		if (!found) ReleaseWallHand(!supportRight, gaze, scale);
+-		if (Time.time - branchReplantStarted > 0.35f)
+-		{
+-			branchNeedsReplant = false;
+-			settlingBranchCollider = null;
+-			nextBranchPlanRetry = Time.time + 0.08f;
+-			ReleaseWallHand(!supportRight, gaze, scale);
+-		}
+ 		contactMotionNotice = "No travel: holding real support / repositioning other palm";
+ 		return true;
+ 	}
+@@ -867,9 +898,15 @@
+ 		useRightHand = !lastBranchHandRight;
+ 		isOverhead = false;
+ 		float scale = GTPlayer.Instance.scale > 0.01f ? GTPlayer.Instance.scale : 1f;
++		var heldSupport = settlingBranchRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
++		bool retainedSupport = heldSupport.isColliding && heldSupport.lastHitInfo.collider == settlingBranchCollider
++			&& Vector3.Distance(heldSupport.lastHitInfo.point, settlingBranchPoint) <= 0.18f * scale;
++		bool firstRight = retainedSupport ? settlingBranchRight : !lastBranchHandRight;
+ 		for (int i = 0; i < 2; i++)
+ 		{
+-			bool isRight = i == 0 ? !lastBranchHandRight : lastBranchHandRight;
++			// Keep a settling/held palm's ownership while it remains real. Alternation
++			// belongs to confirmed transfers, not incidental second-hand touches.
++			bool isRight = i == 0 ? firstRight : !firstRight;
+ 			var hand = isRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+ 			if (!hand.isColliding || hand.lastHitInfo.collider == null || !IsBranchTravelSurface(hand.lastHitInfo.collider, hand.lastHitInfo.point, scale)) continue;
+ 			bool rescueContact = automaticWoodCollider != null && hand.lastHitInfo.collider == automaticWoodCollider
+@@ -1281,6 +1318,7 @@
+ 			var oldSupport = branchReplantSupportRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+ 			if (oldSupport.isColliding && TryReplantBranchSupport(branchReplantSupportRight, forward, scale)) return;
+ 			branchNeedsReplant = false;
++			branchReplantTargetValid = false;
+ 		}
+ 		if (!SettleBranchSupport(contact, handRight, forward, scale)) return;
+ 		if (landedBranchCollider == branchSwingCollider && Time.time - landedBranchTime < 0.10f
+@@ -1299,6 +1337,7 @@
+ 			SetHandPlacement(handRight, (handRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand).GetLastPosition(),
+ 				SurfaceRotation(forward, normal), GetHandReach(handRight, scale) / scale, true);
+ 			ReleaseWallHand(!handRight, forward, scale);
++			contactMotionNotice = "No safe transfer: retaining support until bounded retry";
+ 			return;
+ 		}
+ 		if (!ContactStroke.IsUsefulBranchContact(normal, forward) && TryBeginBranchWrap(contact, normal, handRight, forward, scale))
+@@ -1459,7 +1498,12 @@
+ 			lastBranchPlanGaze = forward;
+ 			targetedNextBranch = Vector3.zero;
+ 			isBranchSwinging = false;
+-			contactMotionNotice = "Holding support: no safe gaze-directed catch; not a blind launch";
++			branchNeedsReplant = true;
++			branchReplantStarted = Time.time;
++			nextBranchReplantScan = 0f;
++			branchReplantTargetValid = false;
++			branchReplantSupportRight = handRight;
++			contactMotionNotice = "No safe gaze-directed catch: trying a verified local replant, not a blind launch";
+ 			contactTravelIntent = Vector3.zero;
+ 			var supportHand = handRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+ 			SetHandPlacement(handRight, supportHand.GetLastPosition(),
+@@ -1585,6 +1629,7 @@
+ 				isBranchSwinging = false;
+ 				branchNeedsReplant = true;
+ 				branchReplantStarted = Time.time;
++				branchReplantTargetValid = false;
+ 				branchReplantSupportRight = active;
+ 				lockedBranchTarget = targetedNextBranch = Vector3.zero;
+ 				plannedBranchCatch = default;
+@@ -1637,6 +1682,7 @@
+ 						isBranchSwinging = false;
+ 						branchNeedsReplant = true;
+ 						branchReplantStarted = Time.time;
++						branchReplantTargetValid = false;
+ 						branchReplantSupportRight = active;
+ 						SetHandPlacement(active, from, SurfaceRotation(branchPushGaze, localNormal), GetHandReach(active, scale) / scale, true);
+ 						ReleaseWallHand(!active, branchPushGaze, scale);
+@@ -2210,7 +2256,12 @@
+ 				{
+ 					// Retry the reachable palm without another full stationary handoff loop.
+ 					wallRecovering = false;
+-					wallHadContact = hand.isColliding && hand.lastHitInfo.collider == activeCollider;
++					bool retained = climbing ? IsAdjacentWallContact(hand, activeCollider, activeContact, activeNormal, scale)
++						: hand.isColliding && hand.lastHitInfo.collider == activeCollider;
++					// Only a failed climbing recovery may change ownership here. An
++					// unsupported old palm must not monopolize repeated reset attempts.
++					if (climbing && !retained) wallActiveRight = !active;
++					wallHadContact = retained;
+ 					wallPushStart = GorillaTagger.Instance.headCollider.transform.position;
+ 					wallPushElapsed = wallNoTravelTime = 0f;
+ 					wallPhaseTime = Time.time;
+@@ -2440,6 +2491,8 @@
+ 		branchWrapCollider = automaticWoodCollider = failedWoodCollider = releasedWoodCollider = landedBranchCollider = null;
+ 		nextBranchSupportScan = 0f;
+ 		branchNeedsReplant = false;
++		nextBranchReplantScan = 0f;
++		branchReplantTargetValid = false;
+ 		nextAutomaticWoodScan = failedWoodUntil = releasedWoodUntil = 0f;
+ 		branchReleasing = false;
+ 		branchSteerScanTime = nextBranchPlanRetry = nextBranchLaunchSolve = 0f;
+--- ClassLibrary6/scratch/freeze_before/ContactStroke.cs.before	2026-10-12 15:52:22.690198500 -0400
++++ ClassLibrary6/ContactStroke.cs	2026-10-12 15:58:01.526168600 -0400
+@@ -215,6 +215,21 @@
+ 			return Vector3.ClampMagnitude(rigDrift, 14f * scale * Mathf.Clamp(dt, 0f, 0.04f));
+ 		}
+ 
++		// Preserve rig-follow along/into the support, but never let an idle hold
++		// withdraw from it. Outward normal drift otherwise defeats cast entry.
++		public static Vector3 SupportContactTarget(Vector3 palm, Vector3 normal, Vector3 rigDrift,
++			float radius, float scale, float dt)
++		{
++			Vector3 n = normal.normalized;
++			Vector3 offset = SupportTrackingOffset(rigDrift, scale, dt);
++			offset -= n * Mathf.Max(0f, Vector3.Dot(offset, n));
++			return HoldContactTarget(palm, n, radius, scale) + offset;
++		}
++
++		public static bool IsUsefulReplant(Vector3 from, Vector3 to, Vector3 gaze, float scale)
++			=> scale > 0.01f && (to - from).magnitude >= 0.08f * scale
++				&& Vector3.Dot(to - from, gaze.normalized) >= 0.04f * scale;
++
+ 		public static bool IsCompatibleWallContact(bool sameCollider, Vector3 pointDelta,
+ 			Vector3 actualNormal, Vector3 expectedNormal, float scale)
+ 			=> actualNormal.sqrMagnitude > 0.5f && expectedNormal.sqrMagnitude > 0.5f

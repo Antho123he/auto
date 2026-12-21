@@ -1,0 +1,7 @@
+﻿MOVEMENT DIAGNOSTICS  |  F7 hide  |  F8 report
+Geometry: UNREACHABLE / top route obstructed
+Arm reach: EXHAUSTED L  | margin L 1.0cm / R 22.0cm
+Branch catch: FAILED (recent) / released catch deadline expired
+State: Branch replant / awaiting contact
+Safety: no refusal this frame | stalled; cause unconfirmed
+Observed limits, not a proven cause of frozen arms.

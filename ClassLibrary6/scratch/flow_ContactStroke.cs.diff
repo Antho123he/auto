@@ -1,0 +1,42 @@
+--- 
+
++++ 
+
+@@ -225,6 +225,36 @@
+
+ 			offset -= n * Mathf.Max(0f, Vector3.Dot(offset, n));
+ 			return HoldContactTarget(palm, n, radius, scale) + offset;
+ 		}
++
++		// Prefer the requested pace rather than the minimum-energy (often crawling)
++		// catch. Feasibility and the measured release corridor remain mandatory.
++		public static float BranchTransferScore(float speed, float flight, float preferredSpeed)
++			=> Mathf.Abs(speed - Mathf.Max(0f, preferredSpeed)) + Mathf.Max(0f, flight) * 0.65f;
++
++		public static bool BranchHandoffAvailable(float elapsed, bool confirmed)
++			=> confirmed || elapsed < 0.32f;
++
++		public static bool NeedsBranchReplant(Vector3 palm, Vector3 head, Vector3 launch, float reach)
++			=> reach > 0f && launch.sqrMagnitude > 0.01f
++				&& (palm - head).sqrMagnitude >= reach * reach * 0.81f
++				&& Vector3.Dot(head - palm, launch.normalized) > reach * 0.35f;
++
++		public static float WallObstaclePace(float clearance, float scale)
++			=> scale > 0.01f ? Mathf.Lerp(0.35f, 1f, Mathf.InverseLerp(0.12f * scale, 0.65f * scale, clearance)) : 1f;
++
++		public static bool IsWallManeuverPatch(Vector3 source, Vector3 point, Vector3 normal, Vector3 travel, float scale)
++		{
++			Vector3 delta = point - source;
++			return scale > 0.01f && normal.sqrMagnitude > 0.5f && normal.normalized.y > -0.25f
++				&& delta.magnitude >= 0.10f * scale && delta.magnitude <= 1.1f * scale
++				&& Vector3.Dot(delta, travel.normalized) >= 0.06f * scale;
++		}
++
++		public static bool WallManeuverExpired(float elapsed) => elapsed >= 0.45f;
++
++		public static bool CanHandoffWallSkim(bool redWall, bool sliding, float contactTime,
++			bool receiverCurrent, bool receiverPrevious)
++			=> redWall && sliding && ShouldSlipSlap(redWall, contactTime) && receiverCurrent && receiverPrevious;
+ 
+ 		public static bool IsUsefulReplant(Vector3 from, Vector3 to, Vector3 gaze, float scale)
+ 			=> scale > 0.01f && (to - from).magnitude >= 0.08f * scale

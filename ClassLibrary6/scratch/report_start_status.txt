@@ -1,0 +1,94 @@
+## codex/dadasd
+ M ClassLibrary6.sln
+ D ClassLibrary6/AutoRunAnimations.cs
+ D ClassLibrary6/AutoRunController.cs
+ D ClassLibrary6/AutoRunEnvironmentProbe.cs
+ M ClassLibrary6/ClassLibrary6.csproj
+ M ClassLibrary6/Plugin.cs
+ D README.md
+?? AnimationStudio/
+?? BranchMocapDatabase.json
+?? ClassLibrary6/AutoBranchModule.cs
+?? ClassLibrary6/AutoGroundModule.cs
+?? ClassLibrary6/AutoWallModule.cs
+?? ClassLibrary6/ContactLocomotion.cs
+?? ClassLibrary6/ContactStroke.cs
+?? ClassLibrary6/Directory.Build.props
+?? ClassLibrary6/ForestMeshSketch.cs
+?? ClassLibrary6/LocomotionDiagnostics.cs
+?? ClassLibrary6/LocomotionRecorder.cs
+?? ClassLibrary6/Menu.cs
+?? ClassLibrary6/NaturalMotion.cs
+?? ClassLibrary6/branch_offsets.json
+?? ClassLibrary6/check_contact_strokes.ps1
+?? ClassLibrary6/check_gt.ps1
+?? ClassLibrary6/check_gtplayer_hands.ps1
+?? ClassLibrary6/check_handstate.ps1
+?? ClassLibrary6/check_handtap_il.ps1
+?? ClassLibrary6/check_layers.ps1
+?? ClassLibrary6/check_locomotion_recorder.ps1
+?? ClassLibrary6/check_mapmine.ps1
+?? ClassLibrary6/check_natural_motion.ps1
+?? ClassLibrary6/check_player.ps1
+?? ClassLibrary6/check_rot.py
+?? ClassLibrary6/check_tagger_audio.ps1
+?? ClassLibrary6/check_tagger_hands.ps1
+?? ClassLibrary6/check_touch_methods.ps1
+?? ClassLibrary6/check_vrrig_audio.ps1
+?? ClassLibrary6/deploy_to_plugins.ps1
+?? ClassLibrary6/get_layers.ps1
+?? ClassLibrary6/get_platforms.py
+?? ClassLibrary6/get_tree_stumps.py
+?? ClassLibrary6/inspect_dump.py
+?? ClassLibrary6/inspect_forest_terrain.py
+?? ClassLibrary6/inspect_gtplayer.ps1
+?? ClassLibrary6/inspect_gtplayer_move.ps1
+?? ClassLibrary6/inspect_hand_fields.ps1
+?? ClassLibrary6/inspect_hand_rot.ps1
+?? ClassLibrary6/inspect_hands.ps1
+?? ClassLibrary6/inspect_lateupdate.ps1
+?? ClassLibrary6/inspect_line3199.ps1
+?? ClassLibrary6/inspect_pos_offset.ps1
+?? ClassLibrary6/inspect_rig_update.ps1
+?? ClassLibrary6/inspect_tagger.ps1
+?? ClassLibrary6/inspect_tap.ps1
+?? ClassLibrary6/inspect_transforms.ps1
+?? ClassLibrary6/inspect_vrmap.ps1
+?? ClassLibrary6/inspect_vrrig.ps1
+?? ClassLibrary6/original_user_request.txt
+?? ClassLibrary6/plugin.cs.bak
+?? ClassLibrary6/plugin.cs.full_backup
+?? ClassLibrary6/scratch/
+?? ClassLibrary6/scratch_inspect2.ps1
+?? ClassLibrary6/scratch_inspect3.ps1
+?? ClassLibrary6/scratch_inspect4.ps1
+?? ClassLibrary6/scratch_inspect8.ps1
+?? ClassLibrary6/scratch_inspect9.ps1
+?? ClassLibrary6/search_dump.py
+?? GenerateAnimations.csx
+?? GorillaBranchMod/
+?? GorillaTag_Motion_Studio.html
+?? Gorilla_IK_Rig.blend
+?? Launch_Animation_Studio.bat
+?? Launch_Motion_Studio.bat
+?? MOVEMENT_FIX_NOTES.md
+?? analyze_extracted_kinematics.py
+?? analyze_user_rec.py
+?? "animations from player/"
+?? branch_offsets.json
+?? check_dll.ps1
+?? check_mocap.py
+?? check_videos.py
+?? forest_mesh_dump.json
+?? formatted_offsets.txt
+?? frame_test.png
+?? generate_grounded_video_clips.py
+?? process_branch_clips.py
+?? replicate_branch_clips.py
+?? replicate_video_mocap.py
+?? sample_gorilla_colors.py
+?? scratch_frames/
+?? video_analysis_batman/
+?? video_analysis_playback/
+?? video_frames/
+?? video_frames_analysis/

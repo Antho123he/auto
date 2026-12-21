@@ -1,0 +1,64 @@
+--- ClassLibrary6/scratch/auto_contact_before/check_contact_strokes.ps1.before	2026-10-12 12:12:28.726252300 -0400
++++ ClassLibrary6/check_contact_strokes.ps1	2026-10-12 12:21:10.513744700 -0400
+@@ -403,7 +403,7 @@
+ Assert ((Calls $type 'ObserveContactResult') -match 'get_linearVelocity') 'flight feedback reads native outgoing rigidbody velocity, not prefix-only head travel'
+ Assert ((Calls $type 'ExecuteBranchStroke') -match 'NativeBranchLaunchGain' -and (Calls $type 'ExecuteBranchStroke') -match 'BranchStrokeVelocity') 'real hand strokes account for native gain and ramp rather than instant full launch'
+ Assert ((Calls $type 'GetGazeTargetedBranch') -match 'Physics::Raycast' -and (Calls $type 'GetGazeTargetedBranch') -match 'IsBranchSurface') 'actual gaze-hit bark takes priority over approximate offsets'
+-Assert ((Calls $type 'BeginBranchStroke') -notmatch 'StartBranchTopPull') 'failed ordinary route cannot fall back to an untargeted top shove'
++Assert ((Calls $type 'BeginBranchStroke') -notmatch 'StartBranchTopPull' -and (Calls $type 'BeginBranchStroke') -match 'TryBeginDirectionalBranchStroke') 'target-free motion uses a surface/gaze/corridor-checked directional stroke, not a blind top shove'
+ Assert ((Calls $type 'ApplySolverHandCommand') -match 'HoldContactTarget') 'unsafe consumption-time branch command retains reachable support instead of dropping it'
+ Assert ((Calls $type 'ExecuteBranchStroke') -match 'IsDirectedDeparture') 'timed release rejects a sideways or backward outgoing trajectory'
+ $releaseOperands = (($type.Methods | Where-Object Name -eq 'ExecuteBranchStroke').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
+@@ -456,6 +456,52 @@
+ Assert ([StupidTemplate.Patches.ContactStroke]::IsDirectedDeparture($motion,[UnityEngine.Vector3]::new(0,1,3),$forward,1)) 'on-target outgoing velocity retains planned launch'
+ Assert (![StupidTemplate.Patches.ContactStroke]::IsDirectedDeparture([UnityEngine.Vector3]::new(3,3,4),[UnityEngine.Vector3]::new(0,1,3),$forward,1)) 'side drift previously inside gaze cone is rejected by precise departure check'
+ Assert (![StupidTemplate.Patches.ContactStroke]::IsDirectedDeparture([UnityEngine.Vector3]::new(0,3,-4),[UnityEngine.Vector3]::new(0,1,3),$forward,1)) 'backward velocity cannot release toward looked-at branch'
++# Automatic support and tree/directional policy: real wood still owns propulsion.
++Assert ((Calls $type 'AutoBranch') -match 'TryAutomaticWoodContact') 'active controller can acquire reachable wood without manual touch or staring at the support'
++Assert ((Calls $type 'TryAutomaticWoodContact') -match 'Physics::Raycast' -and (Calls $type 'TryAutomaticWoodContact') -match 'IsPalmPathClear' -and (Calls $type 'TryAutomaticWoodContact') -match 'TryPlaceBranchAcquisition') 'all-direction support proposals are actual geometry with clear palm paths and bounded acquisition'
++Assert ((Calls $type 'TryBeginDirectionalBranchStroke') -match 'TryDirectionalLaunch' -and (Calls $type 'TryBeginDirectionalBranchStroke') -match 'IsFlightCorridorClear') 'no marker directional launch remains surface-compatible and sweeps immediate flight'
++Assert ((Calls $type 'CheckPhysicalBranchContact') -match 'WantsTreeScaling' -and (Calls $type 'ExecuteWallStroke') -match 'WantsTreeScaling') 'tree contacts select scaling only for deliberately steep-up gaze'
++Assert ((Calls $type 'ExecuteWallStroke') -match 'BeginBranchStroke') 'tree wall fallback dispatches ordinary gaze to hit-off rather than automatic climb'
++Assert ((Calls $type 'BuildWallStrokePose') -match 'ShouldReplantFacet' -and (Calls $type 'ExecuteBranchStroke') -match 'ShouldReplantFacet') 'wall and wood seam changes replant before an old-plane push crosses facets'
++Assert ((Calls $type 'BeginBranchStroke') -match 'TryReplantBranchSupport' -and (Calls $type 'TryReplantBranchSupport') -match 'TryPlaceBranchAcquisition') 'stalled branch push can reposition the other actual palm instead of looping the same exhausted stroke'
++$skimOperands = (($type.Methods | Where-Object Name -eq 'RunWallContactStroke').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++Assert ($skimOperands -match '::isSliding') 'wall rhythm distinguishes native sliding contacts from static support'
++Assert (![StupidTemplate.Patches.ContactStroke]::WantsTreeScaling([UnityEngine.Vector3]::new(0,0,1))) 'level tree gaze never selects scaling'
++Assert (![StupidTemplate.Patches.ContactStroke]::WantsTreeScaling([UnityEngine.Vector3]::new(0,0.9,0.43589))) 'moderately high tree gaze still selects hit-off'
++Assert ([StupidTemplate.Patches.ContactStroke]::WantsTreeScaling([UnityEngine.Vector3]::new(0,0.96,0.28))) 'near-straight-up gaze requests explicit tree scaling'
++Assert (![StupidTemplate.Patches.ContactStroke]::WantsTreeScaling([UnityEngine.Vector3]::new(0,-1,0))) 'down gaze is not scaling-up mode'
++Assert (![StupidTemplate.Patches.ContactStroke]::ShouldReplantFacet($up,[UnityEngine.Vector3]::new(0,0.999,0.01).normalized)) 'tiny facet noise does not restart useful contact'
++Assert ([StupidTemplate.Patches.ContactStroke]::ShouldReplantFacet($up,[UnityEngine.Vector3]::new(0,0.8,0.6))) 'hard polygon seam cancels old-plane stroke'
++Assert ([StupidTemplate.Patches.ContactStroke]::ShouldReplantFacet($zero,$up)) 'missing normal cannot authorize a seam push'
++foreach ($scale in @(0.5,1,2)) {
++    foreach ($normal in @($up,[UnityEngine.Vector3]::new(0,0,-1),[UnityEngine.Vector3]::new(1,0,0),[UnityEngine.Vector3]::new(0,-1,0))) {
++        foreach ($gaze in @($up,[UnityEngine.Vector3]::new(0,-1,0),$forward,[UnityEngine.Vector3]::new(1,0,0),[UnityEngine.Vector3]::new(0,0.7,0.7).normalized)) {
++            $directed = $zero
++            $ok = [StupidTemplate.Patches.ContactStroke]::TryDirectionalLaunch($gaze,$normal,6*$scale,[ref]$directed)
++            if ($ok) {
++                Assert ([UnityEngine.Vector3]::Dot($directed,$normal) -ge -0.00001) 'directional stroke never tries to propel through supporting wood'
++                Assert ([UnityEngine.Vector3]::Dot($directed,$gaze) -gt 0) 'authorized hit has positive gaze travel'
++                Assert ([Math]::Abs($directed.magnitude-6*$scale) -lt 0.00001) 'directional hit respects speed/scale bound'
++                $heading = [UnityEngine.Vector3]::new($gaze.x,0,$gaze.z)
++                $horizontal = [UnityEngine.Vector3]::new($directed.x,0,$directed.z)
++                if ($heading.sqrMagnitude -gt 0.04) {
++                    Assert ([UnityEngine.Vector3]::Dot($heading.normalized,$horizontal.normalized) -ge 0.97999) 'tree hit cannot convert requested heading into sideways/backward ejection'
++                }
++                foreach ($hz in @(72,90,120)) {
++                    $palm = [UnityEngine.Vector3]::new(0,0,0)
++                    $candidate = [StupidTemplate.Patches.ContactStroke]::BranchPushCandidate($palm,$directed,$normal,$scale,(1.0/$hz),0)
++                    Assert ([StupidTemplate.Patches.ContactStroke]::IsSafeContactTarget($palm,$candidate,$normal,$directed,$false)) 'authorized target-free wood push passes final command guard'
++                }
++            }
++        }
++    }
++}
++$directed = $zero
++Assert ([StupidTemplate.Patches.ContactStroke]::TryDirectionalLaunch($up,$up,6,[ref]$directed)) 'straight-up top hit works with no destination marker'
++Assert ($directed.y -gt 5.99 -and [Math]::Abs($directed.x)+[Math]::Abs($directed.z) -lt 0.00001) 'pure up intent stays vertical rather than being reduced to a horizontal vault'
++Assert (![StupidTemplate.Patches.ContactStroke]::TryDirectionalLaunch($forward,[UnityEngine.Vector3]::new(0,0,-1),6,[ref]$directed)) 'looking into a trunk does not fabricate an away/backwards hit or secretly climb'
++Assert (![StupidTemplate.Patches.ContactStroke]::TryDirectionalLaunch($up,[UnityEngine.Vector3]::new(0,-1,0),6,[ref]$directed)) 'underside still needs a real reach-around before ascending through wood'
++Assert (![StupidTemplate.Patches.ContactStroke]::TryDirectionalLaunch([UnityEngine.Vector3]::new(0,-1,0),$up,6,[ref]$directed)) 'down from top is a clear gravity release, not a forced through-branch push'
+ $gameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Gorilla Tag'
+ if (Test-Path (Join-Path $gameDir 'Gorilla Tag_Data\Managed\Assembly-CSharp.dll')) {
+     $game = [Mono.Cecil.AssemblyDefinition]::ReadAssembly((Join-Path $gameDir 'Gorilla Tag_Data\Managed\Assembly-CSharp.dll'))

@@ -1,0 +1,34 @@
+--- ClassLibrary6/scratch/auto_contact_before/ContactStroke.cs.before	2026-10-12 12:12:28.681300500 -0400
++++ ClassLibrary6/ContactStroke.cs	2026-10-12 12:13:30.449432200 -0400
+@@ -214,6 +214,31 @@
+ 			return IsGazeAligned(motion, gaze);
+ 		}
+ 
++		public static bool WantsTreeScaling(Vector3 gaze) => gaze.normalized.y >= 0.94f;
++
++		public static bool ShouldReplantFacet(Vector3 currentNormal, Vector3 nextNormal)
++			=> currentNormal.sqrMagnitude < 0.5f || nextNormal.sqrMagnitude < 0.5f
++				|| Vector3.Dot(currentNormal.normalized, nextNormal.normalized) < 0.985f;
++
++		// The contact supplies support, gaze supplies travel. No branch marker is
++		// required, but wood cannot propel the rig through its supporting surface.
++		public static bool TryDirectionalLaunch(Vector3 gaze, Vector3 normal, float speed, out Vector3 launch)
++		{
++			launch = Vector3.zero;
++			if (gaze.sqrMagnitude < 0.5f || normal.sqrMagnitude < 0.5f || speed <= 0f) return false;
++			Vector3 direction = gaze.normalized;
++			if (Mathf.Abs(direction.y) < 0.25f) direction = (direction + Vector3.up * 0.25f).normalized;
++			float inward = Vector3.Dot(direction, normal.normalized);
++			if (inward < 0f) direction -= normal.normalized * inward;
++			if (direction.sqrMagnitude < 0.01f || Vector3.Dot(direction.normalized, gaze.normalized) < 0.75f) return false;
++			Vector3 heading = Vector3.ProjectOnPlane(gaze, Vector3.up);
++			Vector3 horizontal = Vector3.ProjectOnPlane(direction, Vector3.up);
++			if (heading.sqrMagnitude > 0.04f && (horizontal.sqrMagnitude < 0.001f
++				|| Vector3.Dot(heading.normalized, horizontal.normalized) < 0.98f)) return false;
++			launch = direction.normalized * speed;
++			return true;
++		}
++
+ 		public static Vector3 ClampReach(Vector3 target, Vector3 head, float reach)
+ 			=> head + Vector3.ClampMagnitude(target - head, Mathf.Max(0f, reach));
+ 

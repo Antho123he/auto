@@ -1,0 +1,104 @@
+--- ClassLibrary6/scratch/feedback_before/check_contact_strokes.ps1.before	2026-10-11 22:47:32.069249100 -0400
++++ ClassLibrary6/check_contact_strokes.ps1	2026-10-11 22:58:58.493191900 -0400
+@@ -81,8 +81,12 @@
+ Assert ((Calls $type 'BuildWallStrokePose') -match 'ReleaseWallHand') 'failed wall projection or reach clears stale controller placement'
+ Assert ((Calls $type 'ExecuteWallStroke') -match 'ScalingDirection' -and (Calls $type 'ExecuteDoubleWallStroke') -match 'ScalingDirection') 'single and double walls share stable vertical scaling intent'
+ Assert ((Calls $type 'AutoBranch') -match 'IsOpposingWallPair') 'double-wall selection verifies opposing planes'
++Assert ((Calls $type 'BeginBranchStroke') -match 'ShouldDropToBranch' -and (Calls $type 'BeginBranchStroke') -match 'CanCatchOnDrop') 'downward branch routing releases only into a reachable lower catch corridor'
+ Assert ((Calls $type 'BeginBranchStroke') -match 'TryPlanBranchCatch' -and (Calls $type 'TryPlanBranchCatch') -match 'TryPlanTransfer' -and (Calls $type 'TryPlanBranchCatch') -match 'CatchApproach') 'branch hit-off plans a near-side catch within the real hand envelope'
+-Assert ((Calls $type 'ExecuteBranchStroke') -match 'PredictPosition' -and (Calls $type 'ExecuteBranchStroke') -match 'TryCatchCommittedBranch') 'branch release monitors travel and starts the next catch early'
++Assert ((Calls $type 'ExecuteBranchStroke') -match 'PredictPosition' -and (Calls $type 'ExecuteBranchStroke') -match 'ShouldReleaseBranch' -and (Calls $type 'ExecuteBranchStroke') -match 'TryCatchCommittedBranch') 'branch release uses observed displacement and delays second contact until release'
++Assert ((Calls $menu 'BeforeHandIteration') -match 'ApplySolverHandCommand' -and (Calls $menu 'AfterLocomotion') -match 'ObserveContactResult') 'solver consumption replays world targets and records actual rig travel'
++Assert ((Calls $type 'BuildGroundStrokePose') -match 'GroundPushTarget' -and (Calls $type 'BuildGroundStrokePose') -match 'SafeRelease') 'ground pushes start from native palm and release before resetting'
++Assert ((Calls $type 'ApplySolverHandCommand') -match 'ClampReach' -and (Calls $type 'ApplySolverHandCommand') -match 'IsSafeContactTarget') 'consumption-time targets recheck native reach and safety'
+ Assert ((Calls $type 'UpdateBranchPathVisualizer') -match 'GetCommittedBranchTarget') 'displayed route shares execution target lock'
+ Assert ((Calls $type 'AutoBranch') -match 'UpdateCommittedCatch') 'airborne movement uses committed catch controller'
+ $gazeTargetCalls = Calls $type 'GetGazeTargetedBranch'
+@@ -193,7 +197,8 @@
+                     $wanted = $travel*(5.95*$scale/$hz)
+                     $tangent = $step - $normal*[UnityEngine.Vector3]::Dot($step,$normal)
+                     Assert (($tangent-$wanted).magnitude -lt 0.00001) 'mesh verified wall target retains the whole climbing counter-stroke'
+-                    Assert ([Math]::Abs([UnityEngine.Vector3]::Dot($step,$normal)) -lt 0.00001) 'wall stroke commands ZERO normal compression or outward body kick'
++                    Assert ([Math]::Abs([UnityEngine.Vector3]::Dot($step,$normal)-[StupidTemplate.Patches.ContactStroke]::ContactCompression($radius,$scale)) -lt 0.00001) 'wall cast-entry compression matches the strict radius/scale bound'
++                    Assert ([StupidTemplate.Patches.ContactStroke]::IsSafeContactTarget($resolved,$target,$normal,$travel,$true,[StupidTemplate.Patches.ContactStroke]::ContactCompression($radius,$scale))) 'wall target is accepted by the same production guard, not silently refused'
+                     $released = [StupidTemplate.Patches.ContactStroke]::WallReleaseTarget($resolved,$normal,0.16*$scale)
+                     $releaseDelta = $released-$resolved
+                     Assert ([Math]::Abs([UnityEngine.Vector3]::Dot($releaseDelta,$normal)-0.16*$scale) -lt 0.00001) 'resting palm releases outward before any reset'
+@@ -210,10 +215,11 @@
+ Assert (![StupidTemplate.Patches.ContactStroke]::IsOpposingWallPair($leftNormal,([UnityEngine.Vector3]::new(0,0,1)))) 'perpendicular corner is not an opposing corridor'
+ Assert (![StupidTemplate.Patches.ContactStroke]::IsOpposingWallPair($up,([UnityEngine.Vector3]::new(0,-1,0)))) 'ground and ceiling are not double walls'
+ Assert (![StupidTemplate.Patches.ContactStroke]::IsOpposingWallPair($origin,$rightNormal)) 'missing normals cannot authorize double-wall mode'
+-Assert (![StupidTemplate.Patches.ContactStroke]::ShouldSwitchWallHand(0.03,$true)) 'handoff waits until released even if next palm is ready'
++Assert (![StupidTemplate.Patches.ContactStroke]::ShouldSwitchWallHand(0.02,$true)) 'handoff requires a brief confirmed acquisition interval'
+ Assert ([StupidTemplate.Patches.ContactStroke]::ShouldSwitchWallHand(0.07,$true)) 'handoff accepts confirmed destination contact after release'
+ Assert (![StupidTemplate.Patches.ContactStroke]::ShouldSwitchWallHand(0.07,$false)) 'missing next contact gets a bounded acquisition interval'
+-Assert ([StupidTemplate.Patches.ContactStroke]::ShouldSwitchWallHand(0.17,$false)) 'missing next contact cannot deadlock the wall cycle'
++Assert (![StupidTemplate.Patches.ContactStroke]::ShouldSwitchWallHand(0.17,$false)) 'timeout alone cannot authorize a nonexistent support handoff'
++Assert (![StupidTemplate.Patches.ContactStroke]::ShouldSwitchWallHand(2,$false)) 'long timeout still cannot fabricate contact; production performs bounded retry'
+ $gazeUp = [UnityEngine.Vector3]::new(0,0.7,0.7).normalized
+ $gazeDown = [UnityEngine.Vector3]::new(0,-0.7,0.7).normalized
+ Assert (![StupidTemplate.Patches.ContactStroke]::IsBranchTargetCandidate($origin,([UnityEngine.Vector3]::new(0,-1,2)),$origin,$gazeUp,1)) 'upward intent rejects below branches even when their gaze dot is positive'
+@@ -242,8 +248,9 @@
+         $resolved = $palm + $normal*$offset*$scale
+         $surface = $palm-$up*(5.95*$scale/90)
+         $target = [StupidTemplate.Patches.ContactStroke]::WallPushTarget($resolved,$surface,$normal,0.03*$scale,$scale)
+-        Assert ([Math]::Abs([UnityEngine.Vector3]::Dot(($resolved-$target),$normal)) -lt 0.00001) 'penetrating/over-radius native palms do not create a wall kick'
+-        Assert ([StupidTemplate.Patches.ContactStroke]::IsSafeContactTarget($resolved,$target,$normal,$up,$true)) 'mesh-verified zero-pressure stroke passes final safety guard'
++        $tolerance = [StupidTemplate.Patches.ContactStroke]::ContactCompression(0.03*$scale,$scale)
++        Assert ([Math]::Abs([UnityEngine.Vector3]::Dot(($resolved-$target),$normal)-$tolerance) -lt 0.00001) 'penetrating/over-radius native palms add only bounded cast-entry tolerance'
++        Assert ([StupidTemplate.Patches.ContactStroke]::IsSafeContactTarget($resolved,$target,$normal,$up,$true,$tolerance)) 'mesh-verified cast-entry stroke passes final safety guard'
+     }
+     $catchBranch = [UnityEngine.Vector3]::new(0,1,2)*$scale
+     $approach = [StupidTemplate.Patches.ContactStroke]::CatchApproach($origin,$catchBranch,0.95*$scale)
+@@ -254,6 +261,51 @@
+ Assert (![StupidTemplate.Patches.ContactStroke]::MatchesBranchIntent([UnityEngine.Vector3]::new(0,2,-1),$gazeUp)) 'vertical fallback cannot pick an above branch behind the heading'
+ Assert ([StupidTemplate.Patches.ContactStroke]::IsBranchTargetCandidate($origin,[UnityEngine.Vector3]::new(0,0.7,0.5),$origin,$gazeUp,1)) 'nearby upward branch is not excluded by a 1.32m blanket dead zone'
+ Assert ([StupidTemplate.Patches.ContactStroke]::IsBranchTargetCandidate($origin,[UnityEngine.Vector3]::new(0,-0.7,0.5),$origin,$gazeDown,1)) 'nearby downward branch is selectable for direct handoff'
++# Model a moving parent BETWEEN the frame prefix and native FirstIteration.
++# Replaying the exact world palm is what prevents child-transform drift reversing a stroke.
++foreach ($hz in @(72,90,120)) {
++    foreach ($scale in @(0.5,1,2)) {
++        foreach ($speed in @(2,8.5,14)) {
++            $resolved = [UnityEngine.Vector3]::new(0,-0.45,0)*$scale
++            $head = [UnityEngine.Vector3]::new(0,0,0)
++            $forward = [UnityEngine.Vector3]::new(0,0,1)
++            $target = [StupidTemplate.Patches.ContactStroke]::GroundPushTarget($resolved,$forward,$up,$speed,$scale,(1.0/$hz))
++            $bodyStep = $resolved-$target
++            Assert ([Math]::Abs($bodyStep.z*$hz/$scale-$speed) -lt 0.0001) 'ground contact intent matches slider rate without head-following cancellation'
++            Assert ([StupidTemplate.Patches.ContactStroke]::IsSafeContactTarget($resolved,$target,$up,$forward,$false)) 'actual ground counter-motion passes controller guard'
++            foreach ($parentDrift in @([UnityEngine.Vector3]::new(0,-0.02,0),[UnityEngine.Vector3]::new(0,0,0.2),[UnityEngine.Vector3]::new(0.1,0,0))) {
++                $movedHead = $head + $parentDrift*$scale
++                $consumed = [StupidTemplate.Patches.ContactStroke]::ClampReach($target,$movedHead,0.95*$scale)
++                Assert (($consumed-$target).magnitude -lt 0.00001) 'consumed palm remains in commanded world pose despite parent motion'
++                Assert (($resolved-$consumed).z -gt 0) 'native sticky counter-motion remains forwards at consumption'
++                $release = [StupidTemplate.Patches.ContactStroke]::SafeRelease($resolved,$up,$movedHead,0.95*$scale,0.16*$scale)
++                Assert (($release-$movedHead).magnitude -le 0.95001*$scale) 'release target stays inside native reach'
++                Assert ([Math]::Abs($release.z-$resolved.z) -lt 0.00001) 'ground release does not reset forward while touching'
++            }
++        }
++        foreach ($normal in @([UnityEngine.Vector3]::new(0,0,-1),[UnityEngine.Vector3]::new(-1,0,0),[UnityEngine.Vector3]::new(1,0,0))) {
++            foreach ($intent in @($up,[UnityEngine.Vector3]::new(0,-1,0),[UnityEngine.Vector3]::new(0,1,1).normalized)) {
++                $resolved = [UnityEngine.Vector3]::new(0,0,0)
++                $candidate = [StupidTemplate.Patches.ContactStroke]::WallPushIntoCandidate($resolved,$normal,$intent,7,$scale,(1.0/$hz),0)
++                $target = [StupidTemplate.Patches.ContactStroke]::WallPushTarget($resolved,$candidate,$normal,0.03*$scale,$scale)
++                $travel = $intent - $normal*[UnityEngine.Vector3]::Dot($intent,$normal)
++                Assert ([UnityEngine.Vector3]::Dot(($resolved-$target),$travel) -gt 0) 'wall/double-wall sticky body movement has the requested vertical/traversal sign'
++                Assert ([StupidTemplate.Patches.ContactStroke]::IsSafeContactTarget($resolved,$target,$normal,$intent,$true,0.0005*$scale)) 'paired wall stroke is not turned into a hold by the final guard'
++            }
++        }
++    }
++}
++Assert ([StupidTemplate.Patches.ContactStroke]::CanCatchOnDrop($origin,[UnityEngine.Vector3]::new(0.3,-1,0.3),$origin,$gravity,0.95)) 'lower branch inside the real falling hand envelope is catchable'
++Assert (![StupidTemplate.Patches.ContactStroke]::CanCatchOnDrop($origin,[UnityEngine.Vector3]::new(0,-1,3),$origin,$gravity,0.95)) 'downward intent cannot invent horizontal motion to a remote limb'
++Assert ([StupidTemplate.Patches.ContactStroke]::CanCatchOnDrop($origin,[UnityEngine.Vector3]::new(0,-1,2),[UnityEngine.Vector3]::new(0,0,4),$gravity,0.95)) 'existing horizontal momentum can make a lower transfer catchable'
++Assert ([StupidTemplate.Patches.ContactStroke]::ShouldDropToBranch($origin,[UnityEngine.Vector3]::new(0,-1,2),$gazeDown,1)) 'down gaze authorizes a lower controlled drop/catch'
++Assert (![StupidTemplate.Patches.ContactStroke]::ShouldDropToBranch($origin,[UnityEngine.Vector3]::new(0,-1,2),$gazeUp,1)) 'up gaze never selects the drop state'
++Assert (![StupidTemplate.Patches.ContactStroke]::ShouldDropToBranch($origin,[UnityEngine.Vector3]::new(0,-1,-2),$gazeDown,1)) 'drop state cannot send the rig behind gaze'
++Assert (![StupidTemplate.Patches.ContactStroke]::ShouldReleaseBranch($false,0.2,0.16,0,0,0.2,1)) 'light contact with no rig gain cannot count as a completed launch'
++Assert ([StupidTemplate.Patches.ContactStroke]::ShouldReleaseBranch($false,0.2,0.16,2,0,0.2,1)) 'observed directed motion can finish a full contact push'
++Assert ([StupidTemplate.Patches.ContactStroke]::ShouldReleaseBranch($true,0.08,0.16,2,0,0.08,1)) 'reachable destination can finish push early'
++Assert ([StupidTemplate.Patches.ContactStroke]::ShouldReleaseBranch($false,0,0.16,0,0.13,0.2,1)) 'lost native contact cannot continue an air push'
++Assert ([StupidTemplate.Patches.ContactStroke]::ShouldReleaseBranch($false,0.5,0.16,0,0,0.56,1)) 'stalled branch attempts end with bounded recovery'
+ $asm.Dispose()
+ Write-Host "Contact stroke regression OK: $script:checks assertions (72/90/120 Hz, +/-50 degree slopes, up/down target selection, full branch counter-motion, scaling release/pressure, bounded wall handoffs, compiled solver wiring)."
+ Write-Host 'These are trajectory/assembly checks, NOT a Unity physics or headset playtest.'

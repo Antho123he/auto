@@ -1,0 +1,130 @@
+--- ClassLibrary6/scratch/direction_before/Plugin.cs.before	2026-10-11 22:25:02.214325700 -0400
++++ ClassLibrary6/Plugin.cs	2026-10-11 22:32:09.468605800 -0400
+@@ -3528,8 +3528,8 @@
+ 		}
+ 		Vector3 vector = Vector3.zero;
+ 		float num = float.MinValue;
+-		float num4 = 1.32f * scale * scale;
+-		float num5 = 0.56f * scale * scale;
++		float num4 = 0.45f * 0.45f * scale * scale;
++		float num5 = 0.45f * 0.45f * scale * scale;
+ 		float maxSearchDist = 9.5f * scale;
+ 		float maxSearchDistSqr = maxSearchDist * maxSearchDist;
+ 		Vector3 rhs = Vector3.ProjectOnPlane(fwd, Vector3.up).normalized;
+@@ -3561,8 +3561,8 @@
+ 				Vector3 vector4 = vector3 / magnitude;
+ 				float num7 = Vector3.Dot(vector4, fwd);
+ 				bool verticalIntent = Mathf.Abs(fwd.y) > 0.25f;
+-				bool verticalNearby = verticalIntent && ContactStroke.IsVerticalTargetCandidate(
+-					headPos, vector2, excludeBranchPos, scale, fwd.y > 0f);
++				bool verticalNearby = verticalIntent && ContactStroke.MatchesBranchIntent(vector3, fwd)
++					&& ContactStroke.IsVerticalTargetCandidate(headPos, vector2, excludeBranchPos, scale, fwd.y > 0f);
+ 				if (!ContactStroke.IsBranchTargetCandidate(headPos, vector2, excludeBranchPos, fwd, scale) && !verticalNearby) continue;
+ 				if (num7 < num6 && !verticalNearby)
+ 				{
+@@ -3858,6 +3858,38 @@
+ 		Vector3 finalPos = contactStroke ? worldPos : Vector3.MoveTowards(currentPos, worldPos, maxHandSpeed * Time.deltaTime);
+ 		Vector3 finalDelta = finalPos - transform.position;
+ 		if (finalDelta.magnitude > num2) finalPos = transform.position + finalDelta.normalized * num2;
++		// Enforce safety AFTER all reach/comfort/smoothing adjustments, immediately before
++		// writing the controller. This covers catching, resets and mode handoffs too.
++		var nativeHand = isRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
++		if (ControllerInputPoller.instance != null && ControllerInputPoller.instance.rightControllerSecondaryButton
++			&& nativeHand.isColliding && nativeHand.lastHitInfo.collider != null
++			&& (Mathf.Abs(nativeHand.lastHitInfo.normal.y) < 0.35f
++				|| IsBranchSurface(nativeHand.lastHitInfo.collider, nativeHand.lastHitInfo.point, num)))
++		{
++			Vector3 resolved = nativeHand.GetLastPosition();
++			Vector3 normal = nativeHand.lastHitInfo.normal.normalized;
++			bool wallContact = Mathf.Abs(normal.y) < 0.35f && !contactTransferPush;
++			Vector3 delta = finalPos - resolved;
++			bool withdrawing = Vector3.Dot(delta, normal) > 0.01f * num
++				&& Vector3.ProjectOnPlane(delta, normal).sqrMagnitude < 0.000001f * num * num;
++			if (!withdrawing && !ContactStroke.IsSafeContactTarget(resolved, finalPos, normal, contactTravelIntent, wallContact))
++			{
++				// Refuse the stroke, not the native physics. A hold cannot command a reverse kick.
++				if (Vector3.Distance(transform.position, resolved) <= num2) finalPos = resolved;
++				else
++				{
++					// At the reach edge the only safe option is to withdraw, not drag along bark.
++					Vector3 free = transform.position + normal * num2;
++					if (!ContactStroke.IsSafeContactTarget(resolved, free, normal, Vector3.zero, wallContact))
++					{
++						contactMotionNotice = "Contact outside safe reach: no synthetic stroke";
++						return;
++					}
++					finalPos = free;
++				}
++				contactMotionNotice = "Unsafe reverse/outward contact stroke refused";
++			}
++		}
+ 		Quaternion finalRot = Quaternion.Slerp(currentRot, worldRot, Mathf.Clamp01(Time.deltaTime * 20f));
+ 
+ 		if (isRight)
+@@ -3918,6 +3950,9 @@
+ 			float scale = GTPlayer.Instance.scale > 0.01f ? GTPlayer.Instance.scale : 1f;
+ 
+ 			// ── PLAYER DETECTION, AUTO-JUKING & AUTO-TAGGING ENGINE ──
++			// Reset safety intent before any helper can place a hand this frame.
++			contactTravelIntent = forward;
++			contactTransferPush = false;
+ 			UpdatePlayerDetectionAndTactics(position, scale, component, forward, right, up);
+ 			stuckCheckTimer += Time.deltaTime;
+ 			if (stuckCheckTimer >= 0.5f)
+@@ -3928,6 +3963,7 @@
+ 				lastPlayerPos = position;
+ 			}
+ 			EnsureBranchesLoaded();
++			RefreshBranchIntent(position, forward, scale);
+ 			if (!enableBranches) ClearBranchCommitment();
+ 			Vector3 branchContact = Vector3.zero;
+ 			Vector3 branchNormal = Vector3.up;
+@@ -3936,8 +3972,7 @@
+ 			bool flag2 = enableBranches && !isBranchSwinging && CheckPhysicalBranchContact(transform, out branchContact, out branchNormal, out useRightHand, out isOverhead);
+ 			if (flag2)
+ 			{
+-				Vector3 gazeTarget = GetGazeTargetedBranch(position, forward, scale, branchContact);
+-				if (gazeTarget != Vector3.zero) targetedNextBranch = gazeTarget;
++				targetedNextBranch = GetGazeTargetedBranch(branchContact, forward, scale, branchContact);
+ 			}
+ 			Vector3 startPos = ((flag2 && branchContact != Vector3.zero) ? branchContact : (position - up * (0.28f * scale)));
+ 			Vector3 currentBranch = ((flag2 && branchContact != Vector3.zero) ? branchContact : lastSwungTarget);
+@@ -3958,9 +3993,7 @@
+ 				if (flag2)
+ 				{
+ 					Vector3 excludeBranchPos = branchContact != Vector3.zero ? branchContact : lastSwungTarget;
+-					Vector3 gazeTargetedBranch = GetGazeTargetedBranch(position, forward, scale, excludeBranchPos);
+-					if (gazeTargetedBranch != Vector3.zero) targetedNextBranch = gazeTargetedBranch;
+-					else if (activePathNodes.Count <= 1 && Mathf.Abs(forward.y) > 0.25f) targetedNextBranch = Vector3.zero;
++					targetedNextBranch = GetGazeTargetedBranch(branchContact, forward, scale, excludeBranchPos);
+ 					if (branchVaultCooldown <= 0f && !isBranchSwinging)
+ 						BeginBranchStroke(branchContact, branchNormal, useRightHand, forward, scale);
+ 				}
+@@ -4218,7 +4251,7 @@
+ 				if (enableBranches && !confirmedBranchContact && forward.y > 0.10f)
+ 				{
+ 					Vector3 upwardTarget = GetGazeTargetedBranch(position, forward, scale, lastSwungTarget);
+-					if (upwardTarget != Vector3.zero) targetedNextBranch = upwardTarget;
++					targetedNextBranch = upwardTarget;
+ 					if (targetedNextBranch != Vector3.zero && HarmonyPatches.BeginContactTransition(true, transform, forward, scale,
+ 						targetedNextBranch, groundCol, groundPt, groundNorm,
+ 						GetRealControllerWorldPos(true), GetRealControllerWorldRot(true),
+@@ -4262,8 +4295,7 @@
+ 			else
+ 			{
+ 				Vector3 gazeTargetedBranch2 = GetGazeTargetedBranch(position, forward, scale, lastSwungTarget);
+-				if (gazeTargetedBranch2 != Vector3.zero) targetedNextBranch = gazeTargetedBranch2;
+-				else if (Mathf.Abs(forward.y) > 0.25f) targetedNextBranch = Vector3.zero;
++				targetedNextBranch = GetCommittedBranchTarget(gazeTargetedBranch2);
+ 			}
+ 			if (enableBranches && targetedNextBranch == Vector3.zero)
+ 			{
+@@ -4277,7 +4309,7 @@
+ 					int firstNonBranch = TreeBranchOffsets.Length;
+ 					int afterNonBranches = firstNonBranch + TreeStumpOffsets.Length + PlatformOffsets.Length;
+ 					if (b >= firstNonBranch && b < afterNonBranches) continue;
+-					if (lastSwungTarget != Vector3.zero && Vector3.Distance(bp, lastSwungTarget) < 1.4f * scale) continue;
++					if (lastSwungTarget != Vector3.zero && Vector3.Distance(bp, lastSwungTarget) < 0.45f * scale) continue;
+ 					Vector3 toBp = bp - position;
+ 					float d = toBp.magnitude;
+ 					if (d < 1.0f * scale || d > 10.0f * scale) continue;

@@ -1,0 +1,210 @@
+using System;
+using System.IO;
+using GorillaLocomotion;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace StupidTemplate.Patches;
+
+public partial class HarmonyPatches
+{
+    private static LocomotionRecorder? failureRecorder;
+    private static bool diagnosticsEnabled = true;
+    private static string diagnosticsError = "";
+    private static float diagnosticsNextGroundProbe;
+    private static bool diagnosticsGroundNear, diagnosticsGroundWood;
+    private static float diagnosticsGroundDistance = -1f;
+    private static DiagnosticHand diagnosticLeftCommand, diagnosticRightCommand;
+
+    private static DiagnosticVector DV(Vector3 value) => new DiagnosticVector(value.x, value.y, value.z);
+
+    private static void InitializeLocomotionDiagnostics()
+    {
+        if (failureRecorder != null) return;
+        try
+        {
+            // Per-user writable directory: do not require administrator access to Program Files.
+            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AutoBranch", "Diagnostics");
+            failureRecorder = new LocomotionRecorder(folder, typeof(HarmonyPatches).Assembly.ManifestModule.ModuleVersionId.ToString("N"));
+            diagnosticsError = "";
+            Debug.Log("[AutoBranch Diagnostics] Local recorder ready: " + folder);
+        }
+        catch (Exception error) { DiagnosticsFailed(error); }
+    }
+
+    private static void DiagnosticsFailed(Exception error)
+    {
+        string message = error.GetType().Name + ": " + error.Message;
+        if (diagnosticsError != message) Debug.LogWarning("[AutoBranch Diagnostics] " + message);
+        diagnosticsError = message;
+    }
+
+    private static void BeginDiagnosticCommands()
+    {
+        diagnosticLeftCommand = diagnosticRightCommand = default;
+    }
+
+    private static void NoteDiagnosticPlacement(bool right, Vector3 requested, Vector3 command, bool blocked)
+    {
+        if (!diagnosticsEnabled || failureRecorder == null) return;
+        try
+        {
+            DiagnosticHand value = right ? diagnosticRightCommand : diagnosticLeftCommand;
+            value.commands++;
+            value.requested = DV(requested); value.command = DV(command);
+            value.placementBlocked |= blocked;
+            if (right) diagnosticRightCommand = value; else diagnosticLeftCommand = value;
+        }
+        catch (Exception error) { DiagnosticsFailed(error); }
+    }
+
+    private static void NoteDiagnosticConsumption(bool right, Vector3 resolved, Vector3 applied, bool blocked)
+    {
+        if (!diagnosticsEnabled || failureRecorder == null) return;
+        try
+        {
+            DiagnosticHand value = right ? diagnosticRightCommand : diagnosticLeftCommand;
+            var hand = right ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+            Collider? collider = hand.lastHitInfo.collider;
+            value.beforeContact = hand.isColliding; value.beforePrevious = hand.wasColliding;
+            value.beforeCollider = collider != null && !IsPlayerCollider(collider) ? collider.GetInstanceID() : 0;
+            value.beforePalm = DV(resolved); value.beforeNormal = DV(hand.lastHitInfo.normal);
+            value.applied = DV(applied); value.bodyStep = DV(resolved - applied);
+            value.consumed = true; value.solverBlocked |= blocked;
+            if (right) diagnosticRightCommand = value; else diagnosticLeftCommand = value;
+        }
+        catch (Exception error) { DiagnosticsFailed(error); }
+    }
+
+    private static DiagnosticHand SnapshotHand(bool right, Vector3 head, float scale)
+    {
+        var hand = right ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+        var command = right ? rightSolverCommand : leftSolverCommand;
+        DiagnosticHand result = right ? diagnosticRightCommand : diagnosticLeftCommand;
+        Collider? collider = hand.lastHitInfo.collider;
+        if (collider != null && IsPlayerCollider(collider)) collider = null; // Never record another rig's name.
+        result.contact = hand.isColliding; result.previousContact = hand.wasColliding; result.sliding = hand.isSliding;
+        result.collider = collider != null ? collider.GetInstanceID() : 0;
+        result.surface = collider != null ? collider.name : "none";
+        result.material = collider != null && collider.sharedMaterial != null ? collider.sharedMaterial.name : "none";
+        result.wood = collider != null && (hand.isColliding || hand.wasColliding) && IsBranchTravelSurface(collider, hand.lastHitInfo.point, scale);
+        result.palm = DV(hand.GetLastPosition()); result.point = DV(hand.lastHitInfo.point); result.normal = DV(hand.lastHitInfo.normal);
+        result.commandValid = command.valid;
+        result.intent = DV(command.intent); result.transfer = command.transfer;
+        result.reach = GetHandReach(right, scale);
+        result.reachMargin = result.reach - Vector3.Distance(head, hand.GetLastPosition());
+        result.commandReachMargin = command.valid ? result.reach - Vector3.Distance(head, command.palm) : result.reach;
+        return result;
+    }
+
+    private static void CaptureLocomotionDiagnostics(bool active)
+    {
+        if (!diagnosticsEnabled || failureRecorder == null || (!active && !failureRecorder.NeedsCapture)) return;
+        try
+        {
+            var player = GTPlayer.Instance;
+            var head = GorillaTagger.Instance.headCollider.transform;
+            float scale = player.scale > 0.01f ? player.scale : 1f;
+            if (Time.unscaledTime >= diagnosticsNextGroundProbe)
+            {
+                diagnosticsNextGroundProbe = Time.unscaledTime + 0.1f;
+                bool found = Physics.Raycast(head.position, Vector3.down, out var ground, 1.5f * scale, ContactMask, QueryTriggerInteraction.Ignore)
+                    && !IsPlayerCollider(ground.collider);
+                diagnosticsGroundDistance = found ? ground.distance : -1f;
+                diagnosticsGroundWood = found && IsBranchTravelSurface(ground.collider, ground.point, scale);
+                diagnosticsGroundNear = found && ground.distance <= 1.15f * scale;
+            }
+            string mode = doubleWallLeft != null ? "double_wall" : wallStrokeCollider != null ? "wall"
+                : branchWrapCollider != null ? "branch_wrap" : isBranchSwinging ? "branch_push_or_release"
+                : HasReleasedBranchCatch ? "branch_flight" : IsGroundTransitionActive || IsWallTransitionActive ? "transition"
+                : isGroundRunning ? "ground" : "contact_or_air";
+            bool climbing = doubleWallLeft != null || wallStrokeCollider != null && Mathf.Abs(contactTravelIntent.y) > 0.35f;
+            failureRecorder.Capture(new LocomotionSnapshot
+            {
+                time = Time.unscaledTime, dt = Time.unscaledDeltaTime, frame = Time.frameCount, scale = scale,
+                active = active, scene = SceneManager.GetActiveScene().name, mode = mode,
+                state = currentLocomotionState, notice = contactMotionNotice,
+                head = DV(head.position), rig = DV(player.transform.position), gaze = DV(head.forward), intent = DV(contactTravelIntent),
+                motion = DV(observedDepartureVelocity), contactMotion = DV(observedContactVelocity),
+                left = SnapshotHand(false, head.position, scale), right = SnapshotHand(true, head.position, scale),
+                stroke = strokeCommanded, blocked = blockedHandCommands, stalled = stalledContactTime, noTravel = wallNoTravelTime,
+                climbing = climbing, recovering = wallRecovering, wallRight = wallActiveRight,
+                wallCollider = wallStrokeCollider != null ? wallStrokeCollider.GetInstanceID() : 0,
+                doubleLeft = doubleWallLeft != null ? doubleWallLeft.GetInstanceID() : 0,
+                doubleRight = doubleWallRight != null ? doubleWallRight.GetInstanceID() : 0,
+                transitionCollider = transitionContactCollider != null ? transitionContactCollider.GetInstanceID() : 0,
+                groundNear = diagnosticsGroundNear, groundWood = diagnosticsGroundWood, groundDistance = diagnosticsGroundDistance,
+                branchesEnabled = enableBranches, wallsEnabled = enableWalls, doubleWallsEnabled = enableDoubleWalls, groundEnabled = enableGround,
+                groundSpeed = groundSpeed, wallSpeed = wallRunSpeed, scaleSpeed = wallScaleSpeed, branchSpeed = branchSpeed, armSpeed = armSpeed,
+                plan = new DiagnosticCatch
+                {
+                    planned = plannedBranchCatch.collider != null, swinging = isBranchSwinging, releasing = branchReleasing,
+                    activeRight = branchSwingHandRight, needsReplant = branchNeedsReplant, wrapPhase = branchWrapPhase,
+                    sourceCollider = branchSwingCollider != null ? branchSwingCollider.GetInstanceID() : 0,
+                    catchCollider = plannedBranchCatch.collider != null ? plannedBranchCatch.collider.GetInstanceID() : 0,
+                    surface = plannedBranchCatch.collider != null ? plannedBranchCatch.collider.name : "none",
+                    target = DV(lockedBranchTarget), point = DV(plannedBranchCatch.point), normal = DV(plannedBranchCatch.normal),
+                    palm = DV(plannedBranchCatch.palm), arrival = DV(plannedBranchCatch.arrival), launch = DV(branchLaunchDirection),
+                    flight = plannedBranchCatch.flight, deadlineRemaining = branchCatchDeadline > 0f ? branchCatchDeadline - Time.time : 0f,
+                    pushElapsed = branchPushElapsed, lostContact = branchLostContactTime, supportElapsed = branchSupportElapsed
+                }
+            });
+        }
+        catch (Exception error) { DiagnosticsFailed(error); }
+    }
+
+    public static void RecordLocomotionException(Exception error)
+    {
+        if (!diagnosticsEnabled) return;
+        try
+        {
+            // Stack methods identify the code path; omit the message and source paths,
+            // which may contain local account names or unrelated player content.
+            var stack = new System.Diagnostics.StackTrace(error, false);
+            string methods = error.GetType().FullName ?? error.GetType().Name;
+            foreach (var frame in stack.GetFrames() ?? Array.Empty<System.Diagnostics.StackFrame>())
+            {
+                var method = frame.GetMethod();
+                if (method != null) methods += " | " + method.DeclaringType?.FullName + "." + method.Name;
+            }
+            failureRecorder?.RecordException(methods);
+        }
+        catch (Exception diagnosticError) { DiagnosticsFailed(diagnosticError); }
+    }
+
+    private static void SaveLocomotionReport()
+    {
+        InitializeLocomotionDiagnostics();
+        failureRecorder?.Mark("user marked problem (F8 / Save report)");
+        if (failureRecorder != null) diagnosticsError = "Report requested. Wait a moment, then Copy latest report.";
+    }
+
+    private static void DrawLocomotionDiagnostics()
+    {
+        bool enabled = GUILayout.Toggle(diagnosticsEnabled, " Local failure recorder (automatic while B is held)");
+        if (enabled != diagnosticsEnabled)
+        {
+            diagnosticsEnabled = enabled;
+            diagnosticsError = "";
+            if (enabled) InitializeLocomotionDiagnostics();
+            else failureRecorder?.EndSession("recorder_disabled_by_user", Time.unscaledTime);
+        }
+        GUILayout.Label(diagnosticsError.Length > 0 ? diagnosticsError : failureRecorder?.Status ?? "Recorder not initialized", stValue);
+        GUILayout.Label("Local folder: " + (failureRecorder?.DirectoryPath ?? "%LOCALAPPDATA%/AutoBranch/Diagnostics"), stValue);
+        if (GUILayout.Button("Save problem report (F8)", GUILayout.Height(22f))) SaveLocomotionReport();
+        if (GUILayout.Button("Copy latest report", GUILayout.Height(22f)))
+        {
+            string report = failureRecorder?.LatestReport ?? "";
+            if (report.Length > 0) { GUIUtility.systemCopyBuffer = report; diagnosticsError = ""; }
+            else diagnosticsError = "No report ready yet. Hold B, reproduce, press F8, then wait a moment.";
+        }
+        GUILayout.Label("Automatic events are suspected symptoms, not proof of a cause. No upload. Review before sharing.", stValue);
+    }
+
+    private static void StopLocomotionDiagnostics()
+    {
+        try { failureRecorder?.Dispose(); }
+        catch (Exception error) { DiagnosticsFailed(error); }
+        finally { failureRecorder = null; }
+    }
+}

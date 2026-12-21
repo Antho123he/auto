@@ -1,0 +1,666 @@
+using UnityEngine;
+
+namespace StupidTemplate.Patches
+{
+	/// <summary>Hand trajectories only. The game's contact solver still owns body movement.</summary>
+	public static class ContactStroke
+	{
+		public const float PushEnd = 0.55f;
+		public const float ReleaseEnd = 0.68f;
+		public const float RecoveryEnd = 0.90f;
+
+		// x: travel along the surface; y: clearance away from the surface.
+		// Release before returning forward/up, otherwise the reset undoes the push.
+		public static Vector2 Sample(float cycle, float travel, float clearance)
+		{
+			return Sample(cycle, travel, clearance, 0.008f);
+		}
+
+		/// <summary>Contact-ground stroke: sweeps back while increasing real downward palm pressure, then releases before recovery.</summary>
+		public static Vector2 Sample(float cycle, float travel, float clearance, float pressDepth)
+		{
+			cycle = Mathf.Repeat(cycle, 1f);
+			float front = travel * 0.5f;
+			float back = -front;
+			float contactDepth = -Mathf.Max(0.008f, pressDepth);
+			if (cycle < PushEnd)
+				return new Vector2(Mathf.Lerp(front, back, Ease(cycle / PushEnd)),
+					Mathf.Lerp(-0.008f, contactDepth, Ease(cycle / PushEnd)));
+			if (cycle < ReleaseEnd)
+				return new Vector2(back, Mathf.Lerp(contactDepth, clearance, Ease((cycle - PushEnd) / (ReleaseEnd - PushEnd))));
+			if (cycle < RecoveryEnd)
+				return new Vector2(Mathf.Lerp(back, front, Ease((cycle - ReleaseEnd) / (RecoveryEnd - ReleaseEnd))), clearance);
+			return new Vector2(front, Mathf.Lerp(clearance, -0.008f, Ease((cycle - RecoveryEnd) / (1f - RecoveryEnd))));
+		}
+
+		public static bool IsUpwardTargetCandidate(Vector3 origin, Vector3 candidate, Vector3 exclude, float scale)
+			=> IsVerticalTargetCandidate(origin, candidate, exclude, scale, true);
+
+		public static bool IsVerticalTargetCandidate(Vector3 origin, Vector3 candidate, Vector3 exclude, float scale, bool upward)
+		{
+			if (scale <= 0.01f) return false;
+			Vector3 delta = candidate - origin;
+			Vector2 horizontal = new Vector2(delta.x, delta.z);
+			float signedHeight = (upward ? delta.y : -delta.y);
+			return signedHeight >= 0.35f * scale && signedHeight <= 4.5f * scale
+				&& horizontal.sqrMagnitude <= 3.5f * 3.5f * scale * scale
+				&& delta.sqrMagnitude <= 5.5f * 5.5f * scale * scale
+				&& (exclude == Vector3.zero || (candidate - exclude).sqrMagnitude >= 0.7f * 0.7f * scale * scale);
+		}
+
+		public static float UpwardTargetScore(Vector3 origin, Vector3 candidate)
+			=> VerticalTargetScore(origin, candidate, true);
+
+		public static float VerticalTargetScore(Vector3 origin, Vector3 candidate, bool upward)
+		{
+			Vector3 delta = candidate - origin;
+			return new Vector2(delta.x, delta.z).magnitude + delta.magnitude * 0.15f - (upward ? delta.y : -delta.y) * 0.25f;
+		}
+
+		public static bool IsBetterVerticalTarget(Vector3 origin, Vector3 candidate, Vector3 currentBest, bool upward)
+			=> currentBest == Vector3.zero || VerticalTargetScore(origin, candidate, upward)
+				< VerticalTargetScore(origin, currentBest, upward);
+
+		public static float GroundTravel(float speed) => Mathf.Lerp(0.38f, 0.70f, Mathf.InverseLerp(2f, 14f, speed));
+		public static float GroundCadence(float speed) => Mathf.Lerp(2.4f, 4.2f, Mathf.InverseLerp(2f, 14f, speed));
+		public static float WallTravel(float speed) => Mathf.Lerp(0.34f, 0.62f, Mathf.InverseLerp(2f, 14f, speed));
+		public static float WallCadence(float speed) => Mathf.Lerp(2.2f, 3.8f, Mathf.InverseLerp(2f, 14f, speed));
+		/// <summary>Predict a reachable transfer; this returns intent, never writes body velocity.</summary>
+		public static bool TryPlanTransfer(Vector3 from, Vector3 to, Vector3 gravity, float speedLimit,
+			Vector3 surfaceNormal, out Vector3 launch, out float flightTime)
+		{
+			launch = Vector3.zero;
+			flightTime = 0f;
+			float bestSpeed = float.PositiveInfinity;
+			for (int i = 0; i <= 60; i++)
+			{
+				float time = 0.18f + i * 0.02f;
+				Vector3 needed = (to - from - gravity * (0.5f * time * time)) / time;
+				// A push cannot launch through the supporting surface, including an underside.
+				if (Vector3.Dot(needed, surfaceNormal) < -0.05f || needed.magnitude > speedLimit) continue;
+				if (needed.sqrMagnitude < bestSpeed)
+				{
+					bestSpeed = needed.sqrMagnitude;
+					launch = needed;
+					flightTime = time;
+				}
+			}
+			return flightTime > 0f;
+		}
+
+		public static Vector3 PredictPosition(Vector3 from, Vector3 motion, Vector3 gravity, float time)
+			=> from + motion * time + gravity * (0.5f * time * time);
+
+		// Finite collision-radius standoff: putting a hand center on the mesh adds an unwanted
+		// full-radius outward kick. A small compression is enough to keep the cast in contact.
+		public static float PalmStandoff(float radius) => Mathf.Max(0f, radius - 0.003f);
+
+		public static Vector3 WallPushCandidate(Vector3 resolvedPalm, Vector3 direction, float speed, float scale, float deltaTime)
+			=> resolvedPalm - direction.normalized
+				* (Mathf.Clamp(speed, 2f, 14f) * 0.85f * scale * Mathf.Min(deltaTime, 0.04f));
+
+		public static Vector3 WallPushCandidate(Vector3 resolvedPalm, Vector3 normal, Vector3 travel,
+			float speed, float scale, float deltaTime, float pressure)
+		{
+			float dt = Mathf.Min(deltaTime, 0.04f);
+			Vector3 tangent = Vector3.ProjectOnPlane(travel, normal).normalized;
+			if (tangent.sqrMagnitude < 0.01f) tangent = Vector3.ProjectOnPlane(Vector3.up, normal).normalized;
+			return resolvedPalm - tangent * (Mathf.Clamp(speed, 2f, 14f) * 0.85f * scale * dt)
+				- normal.normalized * Mathf.Max(0f, pressure) * scale * dt;
+		}
+
+		public static Vector3 WallPushIntoCandidate(Vector3 resolvedPalm, Vector3 normal, Vector3 travel, float speed, float scale, float deltaTime, float pressure)
+			=> WallPushCandidate(resolvedPalm, normal, travel, speed, scale, deltaTime, pressure);
+
+		public static Vector3 BranchPushCandidate(Vector3 resolvedPalm, Vector3 launch, Vector3 normal,
+			float scale, float deltaTime, float pressure)
+		{
+			float dt = Mathf.Min(deltaTime, 0.04f);
+			Vector3 tangentStep = Vector3.ProjectOnPlane(launch, normal) * dt;
+			float normalLaunch = Vector3.Dot(launch, normal.normalized);
+			float intoSurface = (normalLaunch > 0f ? normalLaunch : 0f) + (Vector3.Dot(launch.normalized, normal.normalized) > 0f ? Mathf.Max(0f, pressure) * scale : 0f);
+			return resolvedPalm - tangentStep - normal.normalized * intoSurface * dt;
+		}
+
+		// Projection verifies the bark but must not erase the inward part of the stroke.
+		public static Vector3 BranchPushTarget(Vector3 surfacePoint, Vector3 normal, Vector3 launch,
+			float radius, float deltaTime)
+		{
+			Vector3 n = normal.normalized;
+			float compression = Mathf.Max(0f, Vector3.Dot(launch, n)) * Mathf.Clamp(deltaTime, 0f, 0.04f);
+			return surfacePoint + n * (PalmStandoff(radius) - compression);
+		}
+
+		// Preserve the resolved offset, with only a sub-millimeter cast-entry tolerance.
+		// No radius restoration, speed-based adhesion or deep wall pressure.
+		public static Vector3 WallPushTarget(Vector3 resolvedPalm, Vector3 surfacePoint, Vector3 normal,
+			float radius, float scale)
+		{
+			Vector3 n = normal.normalized;
+			return resolvedPalm + Vector3.ProjectOnPlane(surfacePoint - resolvedPalm, n)
+				- n * ContactCompression(radius, scale);
+		}
+
+		// The native no-overlap search shrinks its cast sphere (0.995 plus overlap
+		// retries). Cross that small gap without speed-based/deep adhesion pressure.
+		public static float ContactCompression(float radius, float scale)
+			=> Mathf.Min(Mathf.Max(0f, radius) * 0.025f + 0.00025f * Mathf.Max(0f, scale),
+				0.002f * Mathf.Max(0f, scale));
+
+		public static Vector3 HoldContactTarget(Vector3 resolved, Vector3 normal, float radius, float scale)
+			=> resolved - normal.normalized * ContactCompression(radius, scale);
+
+		public static bool TryTransferAtTime(Vector3 from, Vector3 to, Vector3 gravity, float time,
+			float speedLimit, Vector3 normal, out Vector3 launch)
+		{
+			launch = Vector3.zero;
+			if (time < 0.08f || speedLimit <= 0f || normal.sqrMagnitude < 0.5f) return false;
+			Vector3 needed = (to - from - gravity * (0.5f * time * time)) / time;
+			if (Vector3.Dot(needed, normal.normalized) < -0.00001f || needed.magnitude > speedLimit) return false;
+			launch = needed;
+			return true;
+		}
+
+		public static bool IsCatchWindow(Vector3 head, Vector3 palm, Vector3 normal, float reach, float radius)
+			=> (head - palm).sqrMagnitude <= reach * reach * 0.64f
+				&& Vector3.Dot(head - palm, normal.normalized) >= radius;
+
+		public static bool TryGazeTransferAtTime(Vector3 head, Vector3 palm, Vector3 catchNormal, float reach,
+			float radius, Vector3 gravity, float time, float speedLimit, Vector3 supportNormal, Vector3 gaze, out Vector3 launch)
+		{
+			launch = Vector3.zero;
+			if (time < 0.08f || gaze.sqrMagnitude < 0.5f || supportNormal.sqrMagnitude < 0.5f) return false;
+			Vector3 direction = gaze.normalized;
+			// Aim the HEAD to the free side of the palm, not at the bark itself.
+			// A center-on-palm solution fails the catch-side clearance for pure up gaze.
+			Vector3 arrival = palm + catchNormal.normalized * (reach * 0.35f);
+			float speed = Vector3.Dot(arrival - head - gravity * (0.5f * time * time), direction) / time;
+			if (speed <= 0f || speed > speedLimit || Vector3.Dot(direction, supportNormal.normalized) < -0.00001f) return false;
+			Vector3 candidate = direction * speed;
+			if (!IsCatchWindow(PredictPosition(head, candidate, gravity, time), palm, catchNormal, reach, radius)) return false;
+			launch = candidate;
+			return true;
+		}
+
+		public static bool IsTransferVelocityReady(Vector3 motion, Vector3 desired, float scale)
+		{
+			if (desired.sqrMagnitude < 0.0001f) return false;
+			float along = Vector3.Dot(motion, desired.normalized);
+			Vector3 error = motion - desired;
+			return along >= desired.magnitude * 0.75f
+				&& error.magnitude <= Mathf.Max(0.6f * scale, desired.magnitude * 0.30f);
+		}
+
+		// Acquisition is not a launch: stop just inside the cast hit, not at a
+		// distant mesh point beyond it. This also bounds first-contact body correction.
+		public static Vector3 AcquisitionTarget(Vector3 from, Vector3 goal, float speed, float dt,
+			float hitDistance, float compression)
+		{
+			Vector3 delta = goal - from;
+			float step = Mathf.Min(delta.magnitude, Mathf.Max(0f, speed) * Mathf.Clamp(dt, 0f, 0.04f));
+			if (hitDistance >= 0f) step = Mathf.Min(step, hitDistance + Mathf.Max(0f, compression));
+			return from + delta.normalized * step;
+		}
+
+		// A hit-off does not require a destination. Preserve yaw AND pitch exactly:
+		// never flatten, add lift, or project an inward gaze into a sideways launch.
+		public static bool TryDirectBranchLaunch(bool contact, Vector3 gaze, Vector3 normal,
+			float speed, out Vector3 launch)
+		{
+			launch = Vector3.zero;
+			if (!contact || speed <= 0f || !IsUsefulBranchContact(normal, gaze)) return false;
+			launch = gaze.normalized * speed;
+			return true;
+		}
+
+		public static Vector3 DirectBranchStrokeVelocity(Vector3 desired, Vector3 previous,
+			float gain, float elapsed, float scale, float dt)
+		{
+			// Reorient existing pace, not old-direction momentum; this changes HAND
+			// input only. Airborne body momentum is still entirely native physics.
+			Vector3 aligned = desired.normalized * Mathf.Max(0f, Vector3.Dot(previous, desired.normalized));
+			return BranchStrokeVelocity(desired, aligned, gain, elapsed, scale, dt);
+		}
+
+		public static bool DirectBranchReleaseReady(Vector3 observed, Vector3 departure, Vector3 desired,
+			float gain, float contactTime, float scale)
+			=> contactTime >= 0.06f && (IsTransferVelocityReady(observed * Mathf.Max(1f, gain), desired, scale)
+				|| IsTransferVelocityReady(departure, desired, scale));
+
+		public static bool IsSupportSettled(bool contact, bool previousContact, float elapsed)
+			=> contact && previousContact && elapsed >= 0.035f;
+
+		public static bool IsCurrentBranchGaze(Vector3 plannedGaze, Vector3 currentGaze)
+			=> plannedGaze.sqrMagnitude > 0.5f && currentGaze.sqrMagnitude > 0.5f
+				&& Vector3.Dot(plannedGaze.normalized, currentGaze.normalized) >= 0.999f;
+
+		public static bool BranchIdleExpired(float elapsed) => elapsed >= 0.65f;
+
+		public static bool HasBranchIdleProgress(Vector3 startRig, Vector3 currentRig, Vector3 gaze, float scale)
+			=> scale > 0.01f && gaze.sqrMagnitude > 0.5f
+				&& Vector3.Dot(currentRig - startRig, gaze.normalized) >= 0.04f * scale;
+
+		public static Vector3 SolverControllerPosition(Vector3 worldPalm, Quaternion rotation, Vector3 handOffset, float scale)
+			=> worldPalm - rotation * (handOffset * scale);
+
+		// An idle planted controller must still follow the rig's real inter-frame
+		// motion, just like native child-controller input. Pinning it in world space
+		// removes the counter-motion that arrests an incoming fall. This is input
+		// compensation only, never a body/velocity write; discard teleport-sized drift.
+		public static Vector3 SupportTrackingOffset(Vector3 rigDrift, float scale, float dt)
+		{
+			if (scale <= 0.01f || rigDrift.sqrMagnitude > scale * scale) return Vector3.zero;
+			return Vector3.ClampMagnitude(rigDrift, 14f * scale * Mathf.Clamp(dt, 0f, 0.04f));
+		}
+
+		// Preserve rig-follow along/into the support, but never let an idle hold
+		// withdraw from it. Outward normal drift otherwise defeats cast entry.
+		public static Vector3 SupportContactTarget(Vector3 palm, Vector3 normal, Vector3 rigDrift,
+			float radius, float scale, float dt)
+		{
+			Vector3 n = normal.normalized;
+			Vector3 offset = SupportTrackingOffset(rigDrift, scale, dt);
+			offset -= n * Mathf.Max(0f, Vector3.Dot(offset, n));
+			return HoldContactTarget(palm, n, radius, scale) + offset;
+		}
+
+		// Prefer the requested pace rather than the minimum-energy (often crawling)
+		// catch. Feasibility and the measured release corridor remain mandatory.
+		public static float BranchTransferScore(float speed, float flight, float preferredSpeed)
+			=> Mathf.Abs(speed - Mathf.Max(0f, preferredSpeed)) + Mathf.Max(0f, flight) * 0.65f;
+
+		public static bool BranchHandoffAvailable(float elapsed, bool confirmed)
+			=> confirmed || elapsed < 0.32f;
+
+		public static bool NeedsBranchReplant(Vector3 palm, Vector3 head, Vector3 launch, float reach)
+			=> reach > 0f && launch.sqrMagnitude > 0.01f
+				&& (palm - head).sqrMagnitude >= reach * reach * 0.81f
+				&& Vector3.Dot(head - palm, launch.normalized) > reach * 0.35f;
+
+		public static float WallObstaclePace(float clearance, float scale)
+			=> scale > 0.01f ? Mathf.Lerp(0.35f, 1f, Mathf.InverseLerp(0.12f * scale, 0.65f * scale, clearance)) : 1f;
+
+		public static bool IsWallManeuverPatch(Vector3 source, Vector3 point, Vector3 normal, Vector3 travel, float scale)
+		{
+			Vector3 delta = point - source;
+			return scale > 0.01f && normal.sqrMagnitude > 0.5f && normal.normalized.y > -0.25f
+				&& delta.magnitude >= 0.10f * scale && delta.magnitude <= 1.1f * scale
+				&& Vector3.Dot(delta, travel.normalized) >= 0.06f * scale;
+		}
+
+		public static bool WallManeuverExpired(float elapsed) => elapsed >= 0.45f;
+
+		public static bool CanHandoffWallSkim(bool redWall, bool sliding, float contactTime,
+			bool receiverCurrent, bool receiverPrevious)
+			=> redWall && sliding && ShouldSlipSlap(redWall, contactTime) && receiverCurrent && receiverPrevious;
+
+		public static bool IsUsefulReplant(Vector3 from, Vector3 to, Vector3 gaze, float scale)
+			=> scale > 0.01f && (to - from).magnitude >= 0.08f * scale
+				&& Vector3.Dot(to - from, gaze.normalized) >= 0.04f * scale;
+
+		public static bool IsCompatibleWallContact(bool sameCollider, Vector3 pointDelta,
+			Vector3 actualNormal, Vector3 expectedNormal, float scale)
+			=> actualNormal.sqrMagnitude > 0.5f && expectedNormal.sqrMagnitude > 0.5f
+				&& Mathf.Abs(actualNormal.normalized.y) < 0.7f
+				&& Vector3.Dot(actualNormal.normalized, expectedNormal.normalized) > 0.3f
+				&& (sameCollider || pointDelta.magnitude < 0.65f * scale);
+
+		public static Vector3 BranchStrokeVelocity(Vector3 desiredLaunch, Vector3 previousStroke,
+			float launchGain, float elapsed, float scale, float dt)
+		{
+			Vector3 wanted = desiredLaunch / Mathf.Max(1f, launchGain);
+			wanted *= Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 0.035f));
+			return Vector3.MoveTowards(previousStroke, wanted, 45f * Mathf.Max(0f, scale) * Mathf.Clamp(dt, 0f, 0.04f));
+		}
+
+		public static bool IsCatchTimingWindow(Vector3 head, Vector3 motion, Vector3 gravity,
+			Vector3 palm, Vector3 normal, float reach, float radius, float time, float requiredWindow)
+		{
+			if (time < requiredWindow * 0.5f) return false;
+			return IsCatchWindow(PredictPosition(head, motion, gravity, time - requiredWindow * 0.5f), palm, normal, reach, radius)
+				&& IsCatchWindow(PredictPosition(head, motion, gravity, time), palm, normal, reach, radius)
+				&& IsCatchWindow(PredictPosition(head, motion, gravity, time + requiredWindow * 0.5f), palm, normal, reach, radius);
+		}
+
+		public static bool IsDirectedDeparture(Vector3 motion, Vector3 destinationDelta, Vector3 gaze, float scale)
+		{
+			// A near-vertical gaze may catch a limb slightly off-center with arm reach;
+			// requiring horizontal velocity toward that limb blocked genuine straight-up hits.
+			if (Vector3.ProjectOnPlane(gaze.normalized, Vector3.up).sqrMagnitude < 0.04f)
+				return IsGazeAligned(motion, gaze)
+					&& Vector3.ProjectOnPlane(motion, Vector3.up).magnitude <= 0.35f * scale;
+			Vector3 heading = Vector3.ProjectOnPlane(destinationDelta, Vector3.up);
+			Vector3 horizontal = Vector3.ProjectOnPlane(motion, Vector3.up);
+			if (heading.magnitude > 0.25f * scale && (Vector3.Dot(horizontal, heading.normalized) < 0.2f * scale
+				|| Vector3.Dot(horizontal.normalized, heading.normalized) < 0.98f)) return false;
+			return IsGazeAligned(motion, gaze);
+		}
+
+		public static bool IsRedWallName(string name)
+		{
+			string value = (name ?? string.Empty).ToLowerInvariant().Replace("_", " ").Replace("-", " ");
+			// Slippery/ice is a traction property, NOT a red-wall identity.
+			if (value.Contains("slip") || value.Contains("ice") || value.Contains("glacier")) return false;
+			return value.Contains("redwall") || value.Contains("red wall")
+				|| value.Contains("crimsonwall") || value.Contains("crimson wall");
+		}
+
+		public static bool ShouldSlipSlap(bool redWall, float usefulContactTime)
+			=> redWall && usefulContactTime >= 0.06f;
+
+		public static bool CanRetainWallSupport(bool confirmed, bool sliding, bool redWall)
+			=> confirmed && (!sliding || !redWall);
+
+		public static bool IsForwardCatch(Vector3 incoming, Vector3 contactNormal, float scale)
+		{
+			// A palm planted on a front-facing obstacle cancels forward velocity and
+			// feels like a backwards shove. Do not catch such faces at speed.
+			Vector3 heading = Vector3.ProjectOnPlane(incoming, Vector3.up);
+			Vector3 normal = Vector3.ProjectOnPlane(contactNormal, Vector3.up);
+			return heading.magnitude < 0.5f * scale || normal.sqrMagnitude < 0.25f
+				|| Vector3.Dot(heading.normalized, normal.normalized) >= -0.35f;
+		}
+
+		public static bool WantsTreeScaling(Vector3 gaze) => gaze.normalized.y >= 0.94f;
+
+		public static bool ShouldReplantFacet(Vector3 currentNormal, Vector3 nextNormal)
+			=> currentNormal.sqrMagnitude < 0.5f || nextNormal.sqrMagnitude < 0.5f
+				|| Vector3.Dot(currentNormal.normalized, nextNormal.normalized) < 0.985f;
+
+		// The contact supplies support, gaze supplies travel. No branch marker is
+		// required, but wood cannot propel the rig through its supporting surface.
+		public static bool TryDirectionalLaunch(Vector3 gaze, Vector3 normal, float speed, out Vector3 launch)
+		{
+			launch = Vector3.zero;
+			if (gaze.sqrMagnitude < 0.5f || normal.sqrMagnitude < 0.5f || speed <= 0f) return false;
+			Vector3 direction = gaze.normalized;
+			if (Mathf.Abs(direction.y) < 0.25f) direction = (direction + Vector3.up * 0.25f).normalized;
+			float inward = Vector3.Dot(direction, normal.normalized);
+			if (inward < 0f) direction -= normal.normalized * inward;
+			if (direction.sqrMagnitude < 0.01f || Vector3.Dot(direction.normalized, gaze.normalized) < 0.75f
+				|| !IsGazeAligned(direction, gaze)) return false;
+			Vector3 heading = Vector3.ProjectOnPlane(gaze, Vector3.up);
+			Vector3 horizontal = Vector3.ProjectOnPlane(direction, Vector3.up);
+			if (heading.sqrMagnitude > 0.04f && (horizontal.sqrMagnitude < 0.001f
+				|| Vector3.Dot(heading.normalized, horizontal.normalized) < 0.98f)) return false;
+			launch = direction.normalized * speed;
+			return true;
+		}
+
+		public static Vector3 ClampReach(Vector3 target, Vector3 head, float reach)
+			=> head + Vector3.ClampMagnitude(target - head, Mathf.Max(0f, reach));
+
+		public static bool IsWithdrawal(Vector3 resolved, Vector3 target, Vector3 normal, float scale)
+		{
+			Vector3 delta = target - resolved;
+			return Vector3.Dot(delta, normal.normalized) > 0.01f * scale
+				&& Vector3.ProjectOnPlane(delta, normal).sqrMagnitude < 0.000001f * scale * scale;
+		}
+
+		public static Vector3 SafeRelease(Vector3 resolved, Vector3 normal, Vector3 head, float reach, float clearance)
+		{
+			Vector3 n = normal.normalized;
+			Vector3 offset = resolved - head;
+			float along = Vector3.Dot(offset, n);
+			float discriminant = along * along + reach * reach - offset.sqrMagnitude;
+			if (discriminant >= 0f)
+			{
+				float distance = -along + Mathf.Sqrt(discriminant);
+				if (distance > 0f) return resolved + n * Mathf.Min(clearance, distance);
+			}
+			// No normal withdrawal intersects reach. Return a legal pose, not a stale
+			// controller command; the consumption-time guard will never skip its write.
+			return ClampReach(resolved + n * clearance, head, reach);
+		}
+
+		public static Vector3 GroundPushTarget(Vector3 resolved, Vector3 forward, Vector3 normal,
+			float speed, float scale, float dt)
+		{
+			Vector3 tangent = Vector3.ProjectOnPlane(forward, normal).normalized;
+			return resolved - tangent * (Mathf.Clamp(speed, 2f, 14f) * scale * Mathf.Clamp(dt, 0f, 0.04f))
+				- normal.normalized * (0.002f * scale);
+		}
+
+		public static Vector3 WallReleaseTarget(Vector3 resolvedPalm, Vector3 normal, float clearance)
+			=> resolvedPalm + normal.normalized * Mathf.Max(0f, clearance);
+
+		public static Vector3 ScalingDirection(Vector3 gaze, Vector3 normal)
+		{
+			if (gaze.normalized.y >= 0.94f)
+				return Vector3.ProjectOnPlane(Vector3.up, normal).normalized;
+			Vector3 up = Vector3.ProjectOnPlane(Vector3.up, normal).normalized;
+			Vector3 lateral = Vector3.ProjectOnPlane(Vector3.ProjectOnPlane(gaze, normal), up).normalized;
+			Vector3 look = gaze.normalized;
+			float vertical = Mathf.Clamp01(Mathf.Abs(look.y));
+			float lateralWeight = Vector3.ProjectOnPlane(look, normal).magnitude;
+			float sign = look.y < -0.15f ? -1f : 1f;
+			// Looking into the wall means climb, but looking sideways must steer sideways.
+			return (up * (sign * Mathf.Max(0.35f, vertical)) + lateral * (lateralWeight * (1f - vertical))).normalized;
+		}
+
+		public static bool IsOpposingWallPair(Vector3 leftNormal, Vector3 rightNormal)
+		{
+			if (leftNormal.sqrMagnitude < 0.5f || rightNormal.sqrMagnitude < 0.5f) return false;
+			Vector3 left = leftNormal.normalized;
+			Vector3 right = rightNormal.normalized;
+			return Mathf.Abs(left.y) < 0.35f && Mathf.Abs(right.y) < 0.35f && Vector3.Dot(left, right) < -0.5f;
+		}
+
+		public static bool CanCatchOnDrop(Vector3 head, Vector3 target, Vector3 motion, Vector3 gravity, float reach)
+		{
+			for (float t = 0f; t <= 1.4f; t += 0.02f)
+				if ((PredictPosition(head, motion, gravity, t) - target).sqrMagnitude <= reach * reach * 0.81f) return true;
+			return false;
+		}
+
+		public static bool ShouldDropToBranch(Vector3 contact, Vector3 target, Vector3 gaze, float scale)
+			=> gaze.normalized.y < -0.25f && target.y < contact.y - 0.15f * scale
+				&& IsBranchTargetCandidate(contact, target, contact, gaze, scale);
+
+		public static bool ShouldReleaseBranch(bool destinationReachable, float contactTime, float plannedDuration,
+			float observedForwardSpeed, float lostContactTime, float elapsed, float scale)
+			=> destinationReachable || lostContactTime > 0.12f;
+
+		public static bool CanReleaseToCatch(bool hasPlan, bool catchPathClear, bool directedDeparture, bool catchWindow)
+			=> hasPlan && catchPathClear && directedDeparture && catchWindow;
+
+		public static bool ShouldRecoverWall(bool hadContact, bool usefulStep, float travel, float wantedTravel,
+			float stalledTime, float elapsed)
+			=> hadContact && (!usefulStep || travel >= wantedTravel || stalledTime > 0.18f || elapsed > 0.4f);
+
+		public static bool ShouldSwitchWallHand(float recoveryElapsed, bool confirmedPlant)
+			=> confirmedPlant && recoveryElapsed >= 0.03f;
+
+		// Leave enough arm travel to acquire the next high palm before the low palm
+		// reaches its limit. This is only used for climbing, not the working wall run.
+		public static bool NeedsClimbingHandoff(Vector3 palm, Vector3 head, Vector3 travel, float reach)
+			=> reach > 0f && Vector3.Dot(head - palm, travel.normalized) > reach * 0.45f
+				&& (palm - head).sqrMagnitude >= reach * reach * 0.64f;
+
+		public static Vector3 SurfaceStagingTarget(Vector3 from, Vector3 point, Vector3 normal, float clearance)
+		{
+			Vector3 n = normal.normalized;
+			// Lift/reset parallel to the surface BEFORE moving back into it. A diagonal
+			// approach hits the old low patch first and repeatedly reacquires that patch.
+			return point + n * Mathf.Max(clearance, Vector3.Dot(from - point, n));
+		}
+
+		public static Vector3 BranchStagingTarget(Vector3 head, Vector3 point, Vector3 normal, float radius, float reach, float scale)
+			=> ClampReach(point + normal.normalized * (radius + 0.06f * scale), head, reach * 0.9f);
+
+		public static float BranchCatchDeadline(float releasedAt, float flight)
+			=> releasedAt + Mathf.Clamp(flight, 0.18f, 1.4f) + 0.25f;
+
+		public static int InsertBranchCandidate(Vector3[] candidates, float[] scores, int count, Vector3 candidate, float score)
+		{
+			int capacity = Mathf.Min(candidates.Length, scores.Length);
+			count = Mathf.Clamp(count, 0, capacity);
+			if (float.IsNaN(score) || float.IsInfinity(score)) return count;
+			for (int i = 0; i < count; i++) if (candidates[i] == candidate) return count;
+			int position = 0;
+			while (position < count && scores[position] <= score) position++;
+			if (position >= capacity) return count;
+			for (int i = Mathf.Min(count, capacity - 1); i > position; i--)
+			{
+				candidates[i] = candidates[i - 1];
+				scores[i] = scores[i - 1];
+			}
+			candidates[position] = candidate;
+			scores[position] = score;
+			return Mathf.Min(count + 1, capacity);
+		}
+
+		public static float BranchCandidateScore(Vector3 head, Vector3 candidate, Vector3 gaze, float scale)
+		{
+			Vector3 delta = (candidate - head) / Mathf.Max(scale, 0.01f);
+			return delta.magnitude + (1f - Vector3.Dot(delta.normalized, gaze.normalized)) * 4f;
+		}
+
+		public static Vector3 FaceNormal(Vector3 normal, Vector3 surfaceToPlayer)
+		{
+			Vector3 n = normal.normalized;
+			if (n.sqrMagnitude < 0.5f) return Vector3.up;
+			return Vector3.Dot(n, surfaceToPlayer) < 0f ? -n : n;
+		}
+
+		public static bool ShouldUseGroundStroke(bool hasGround, bool confirmedBranchContact)
+			=> hasGround && !confirmedBranchContact;
+
+		public static bool ShouldUseGroundStroke(bool hasGround, bool confirmedBranchContact, bool confirmedWallContact)
+			=> hasGround && !confirmedBranchContact && !confirmedWallContact;
+
+		public static bool IsContactTransitionCandidate(Vector3 gaze, bool hasBranchTarget, bool hasWallTarget)
+			=> gaze.y > 0.10f && (hasBranchTarget || hasWallTarget);
+
+		public static bool IsBranchTargetCandidate(Vector3 origin, Vector3 candidate, Vector3 exclude, Vector3 gaze, float scale)
+		{
+			if (scale <= 0.01f) return false;
+			Vector3 delta = candidate - origin;
+			float distance = delta.magnitude;
+			if (distance < 0.45f * scale || distance > 9.5f * scale
+				|| delta.y > 5.5f * scale || delta.y < -8.5f * scale
+				|| (exclude != Vector3.zero && (candidate - exclude).sqrMagnitude < 0.45f * 0.45f * scale * scale)) return false;
+			if (Mathf.Abs(gaze.y) > 0.25f && delta.y * Mathf.Sign(gaze.y) < 0.15f * scale) return false;
+			return MatchesBranchIntent(delta, gaze);
+		}
+
+		public static bool MatchesBranchIntent(Vector3 delta, Vector3 gaze)
+		{
+			if (delta.sqrMagnitude < 0.0001f || gaze.sqrMagnitude < 0.0001f) return false;
+			Vector3 horizontal = Vector3.ProjectOnPlane(delta, Vector3.up);
+			Vector3 heading = Vector3.ProjectOnPlane(gaze, Vector3.up);
+			// Pitch alone must not authorize a branch behind the player's requested heading.
+			if (heading.sqrMagnitude > 0.04f && horizontal.sqrMagnitude > 0.04f
+				&& Vector3.Dot(horizontal.normalized, heading.normalized) < 0f) return false;
+			return Vector3.Dot(delta.normalized, gaze.normalized) >= 0.05f && IsGazeAligned(delta, gaze);
+		}
+
+		public static bool IsGazeAligned(Vector3 motion, Vector3 gaze)
+		{
+			Vector3 look = gaze.normalized;
+			// Horizontal agreement alone must never approve a down-hit while looking up.
+			if (look.y > 0.25f && motion.y < -0.00001f
+				|| look.y < -0.25f && motion.y > 0.00001f) return false;
+			Vector3 horizontal = Vector3.ProjectOnPlane(motion, Vector3.up);
+			Vector3 heading = Vector3.ProjectOnPlane(gaze, Vector3.up);
+			if (horizontal.sqrMagnitude > 0.000001f && heading.sqrMagnitude > 0.04f
+				&& Vector3.Dot(horizontal.normalized, heading.normalized) < 0.85f) return false;
+			return Vector3.Dot(motion, look) >= -0.00001f;
+		}
+
+		// Shorten a contact stroke at the native reach edge instead of repeatedly lifting
+		// off the wall. The shortened step preserves its direction, never a radial drag.
+		public static Vector3 ReachLimitedStroke(Vector3 resolved, Vector3 target, Vector3 head, float reach)
+		{
+			Vector3 step = target - resolved;
+			if ((target - head).sqrMagnitude <= reach * reach) return target;
+			Vector3 start = resolved - head;
+			float a = step.sqrMagnitude;
+			float b = Vector3.Dot(start, step);
+			float c = start.sqrMagnitude - reach * reach;
+			float disc = b * b - a * c;
+			if (a < 0.00000001f || disc < 0f) return resolved;
+			float fraction = Mathf.Clamp01((-b + Mathf.Sqrt(disc)) / a);
+			return resolved + step * fraction;
+		}
+
+		public static bool ShouldWrapBranch(Vector3 normal, Vector3 gaze)
+			=> normal.normalized.y < -0.35f && gaze.normalized.y > 0.15f;
+
+		public static bool IsTopBranchContact(Vector3 actualPoint, Vector3 normal, Vector3 topPoint, float scale)
+			=> normal.normalized.y >= 0.35f && Vector3.Distance(actualPoint, topPoint) <= 0.3f * scale;
+
+		public static bool ShouldRetargetBranch(Vector3 origin, Vector3 target, Vector3 gaze)
+		{
+			if (target == Vector3.zero) return false;
+			Vector3 delta = target - origin;
+			return !IsGazeAligned(delta, gaze)
+				|| (Mathf.Abs(gaze.normalized.y) > 0.25f && delta.y * Mathf.Sign(gaze.y) < -0.15f);
+		}
+
+		// A tangent wood stroke needs the same cast-entry gap as a wall. Put that
+		// tolerance ALONG intent, not along an unrelated facet normal (which kicks sideways).
+		public static Vector3 BranchContactTarget(Vector3 resolved, Vector3 target, Vector3 normal,
+			Vector3 intent, float radius, float scale)
+		{
+			Vector3 direction = intent.normalized;
+			float outward = Vector3.Dot(direction, normal.normalized);
+			float compression = ContactCompression(radius, scale);
+			return outward > 0.02f ? target - direction * (compression / outward) : target - normal.normalized * compression;
+		}
+
+		public static bool IsUsefulBranchContact(Vector3 normal, Vector3 gaze)
+			=> normal.sqrMagnitude > 0.5f && gaze.sqrMagnitude > 0.5f
+				&& Vector3.Dot(normal.normalized, gaze.normalized) >= -0.00001f;
+
+		public static bool IsSafeContactTarget(Vector3 resolvedPalm, Vector3 target, Vector3 normal,
+			Vector3 intent, bool wall, float normalTolerance = 0f)
+		{
+			Vector3 bodyStep = resolvedPalm - target;
+			if (intent.sqrMagnitude < 0.0001f)
+			{
+				// A zero sweep does not reacquire native contact. Idle support may enter
+				// by ONLY the bounded cast tolerance, with no tangential propulsion.
+				float inward = Vector3.Dot(bodyStep, normal.normalized);
+				return inward >= -0.00001f && inward <= normalTolerance + 0.00001f
+					&& Vector3.ProjectOnPlane(bodyStep, normal).sqrMagnitude <= 0.0000000001f;
+			}
+			if (wall)
+			{
+				if (Vector3.Dot(bodyStep, normal.normalized) > normalTolerance + 0.00001f) return false;
+				// Judge direction on the contact plane, excluding the bounded cast-entry tolerance.
+				bodyStep = Vector3.ProjectOnPlane(bodyStep, normal);
+			}
+			if (intent.sqrMagnitude < 0.0001f && bodyStep.sqrMagnitude > 0.0000000001f) return false;
+			if (Vector3.Dot(bodyStep, intent.normalized) < -0.00001f) return false;
+			if (!wall && !IsGazeAligned(bodyStep, intent))
+			{
+				// Exclude ONLY the bounded normal cast-entry tolerance, never an actual launch.
+				float entry = Vector3.Dot(bodyStep, normal.normalized);
+				if (entry < 0f || entry > normalTolerance + 0.00001f
+					|| !IsGazeAligned(Vector3.ProjectOnPlane(bodyStep, normal), intent)) return false;
+			}
+			Vector3 horizontalNormal = Vector3.ProjectOnPlane(normal, Vector3.up).normalized;
+			// Holding/scaling never commands a horizontal kick away from the support.
+			if (!wall && intent.sqrMagnitude < 0.0001f && Vector3.Dot(bodyStep, horizontalNormal) > 0.00001f) return false;
+			return true;
+		}
+
+		public static Vector3 BranchPushTarget(Vector3 resolvedPalm, Vector3 surfacePoint, Vector3 normal,
+			Vector3 launch, float deltaTime)
+		{
+			Vector3 n = normal.normalized;
+			return resolvedPalm + Vector3.ProjectOnPlane(surfacePoint - resolvedPalm, n)
+				- n * Mathf.Max(0f, Vector3.Dot(launch, n)) * Mathf.Clamp(deltaTime, 0f, 0.04f);
+		}
+
+		public static Vector3 CatchApproach(Vector3 from, Vector3 surfacePoint, float reach)
+			=> surfacePoint + (from - surfacePoint).normalized * Mathf.Max(0f, reach) * 0.65f;
+
+		public static Vector3 CommittedTarget(Vector3 locked, Vector3 proposed)
+			=> locked != Vector3.zero ? locked : proposed;
+
+
+		public static float Ease(float t) => Mathf.SmoothStep(0f, 1f, t);
+	}
+}

@@ -1,0 +1,49 @@
+--- ClassLibrary6/scratch/activation_before/ContactStroke.cs.before	2026-10-12 11:28:58.538205900 -0400
++++ ClassLibrary6/ContactStroke.cs	2026-10-12 11:29:40.064942200 -0400
+@@ -174,6 +174,46 @@
+ 				&& error.magnitude <= Mathf.Max(0.6f * scale, desired.magnitude * 0.30f);
+ 		}
+ 
++		// Acquisition is not a launch: stop just inside the cast hit, not at a
++		// distant mesh point beyond it. This also bounds first-contact body correction.
++		public static Vector3 AcquisitionTarget(Vector3 from, Vector3 goal, float speed, float dt,
++			float hitDistance, float compression)
++		{
++			Vector3 delta = goal - from;
++			float step = Mathf.Min(delta.magnitude, Mathf.Max(0f, speed) * Mathf.Clamp(dt, 0f, 0.04f));
++			if (hitDistance >= 0f) step = Mathf.Min(step, hitDistance + Mathf.Max(0f, compression));
++			return from + delta.normalized * step;
++		}
++
++		public static bool IsSupportSettled(bool contact, bool previousContact, float elapsed)
++			=> contact && previousContact && elapsed >= 0.035f;
++
++		public static Vector3 BranchStrokeVelocity(Vector3 desiredLaunch, Vector3 previousStroke,
++			float launchGain, float elapsed, float scale, float dt)
++		{
++			Vector3 wanted = desiredLaunch / Mathf.Max(1f, launchGain);
++			wanted *= Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 0.09f));
++			return Vector3.MoveTowards(previousStroke, wanted, 45f * Mathf.Max(0f, scale) * Mathf.Clamp(dt, 0f, 0.04f));
++		}
++
++		public static bool IsCatchTimingWindow(Vector3 head, Vector3 motion, Vector3 gravity,
++			Vector3 palm, Vector3 normal, float reach, float radius, float time, float requiredWindow)
++		{
++			if (time < requiredWindow * 0.5f) return false;
++			return IsCatchWindow(PredictPosition(head, motion, gravity, time - requiredWindow * 0.5f), palm, normal, reach, radius)
++				&& IsCatchWindow(PredictPosition(head, motion, gravity, time), palm, normal, reach, radius)
++				&& IsCatchWindow(PredictPosition(head, motion, gravity, time + requiredWindow * 0.5f), palm, normal, reach, radius);
++		}
++
++		public static bool IsDirectedDeparture(Vector3 motion, Vector3 destinationDelta, Vector3 gaze, float scale)
++		{
++			Vector3 heading = Vector3.ProjectOnPlane(destinationDelta, Vector3.up);
++			Vector3 horizontal = Vector3.ProjectOnPlane(motion, Vector3.up);
++			if (heading.magnitude > 0.25f * scale && (Vector3.Dot(horizontal, heading.normalized) < 0.2f * scale
++				|| Vector3.Dot(horizontal.normalized, heading.normalized) < 0.98f)) return false;
++			return IsGazeAligned(motion, gaze);
++		}
++
+ 		public static Vector3 ClampReach(Vector3 target, Vector3 head, float reach)
+ 			=> head + Vector3.ClampMagnitude(target - head, Mathf.Max(0f, reach));
+ 

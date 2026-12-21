@@ -1,0 +1,443 @@
+--- ClassLibrary6/scratch/activation_before/ContactLocomotion.cs.before	2026-10-12 11:28:58.490021700 -0400
++++ ClassLibrary6/ContactLocomotion.cs	2026-10-12 11:38:20.605418700 -0400
+@@ -51,7 +51,6 @@
+ 		public bool transfer;
+ 	}
+ 	private static SolverHandCommand rightSolverCommand, leftSolverCommand;
+-	private static Vector3 commandFrameHead;
+ 	private static Vector3 observedContactVelocity;
+ 	private static float stalledContactTime;
+ 	private static bool strokeCommanded;
+@@ -76,13 +75,35 @@
+ 	private static float nextBranchPlanRetry;
+ 	private static Vector3 lastBranchPlanGaze;
+ 	private static float nextBranchLaunchSolve;
++	private static bool autoContactActive;
++	private static Collider? settlingBranchCollider;
++	private static Vector3 settlingBranchPoint;
++	private static bool settlingBranchRight;
++	private static float branchSupportElapsed;
++	private static Vector3 branchStrokeVelocity;
++	private static Vector3 observedDepartureVelocity;
++	private static bool departureSampleValid;
++	private static Vector3 commandFrameRig;
++	private static readonly MethodInfo? NativeScaleAdjustment = typeof(GTPlayer).GetMethod("ApplyNativeScaleAdjustment", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
++	private static readonly MethodInfo? NativeExtraVelocity = typeof(GTPlayer).GetMethod("ExtraVelMultiplier", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+ 
+ 	public static void BeginHandCommandFrame()
+ 	{
+ 		rightSolverCommand.valid = leftSolverCommand.valid = false;
+ 		strokeCommanded = false;
+ 		blockedHandCommands = 0;
+-		if (GorillaTagger.Instance != null) commandFrameHead = GorillaTagger.Instance.headCollider.transform.position;
++		bool active = ControllerInputPoller.instance != null && ControllerInputPoller.instance.rightControllerSecondaryButton;
++		if (active && !autoContactActive)
++		{
++			ResetContactStrokes();
++			isBranchSwinging = false;
++			targetedNextBranch = Vector3.zero;
++			branchVaultCooldown = 0f;
++			lastSwungTarget = Vector3.zero;
++			lastSwungTimestamp = float.NegativeInfinity;
++		}
++		autoContactActive = active;
++		if (GTPlayer.Instance != null) commandFrameRig = GTPlayer.Instance.transform.position;
+ 	}
+ 
+ 	public static void ApplySolverHandCommand(Transform controller)
+@@ -111,7 +132,11 @@
+ 				&& !ContactStroke.IsSafeContactTarget(resolved, palm, normal, command.intent, wall, tolerance))
+ 			{
+ 				blockedHandCommands++;
+-				palm = ContactStroke.SafeRelease(resolved, normal, head, GetHandReach(right, scale), RecoveryClearance(scale));
++				// Refusing a branch command must not itself discard reachable support.
++				Vector3 hold = ContactStroke.HoldContactTarget(resolved, normal, PalmRadius(scale), scale);
++				palm = hand.isColliding && IsBranchSurface(hand.lastHitInfo.collider, hand.lastHitInfo.point, scale)
++					&& Vector3.Distance(head, hold) <= GetHandReach(right, scale) ? hold
++					: ContactStroke.SafeRelease(resolved, normal, head, GetHandReach(right, scale), RecoveryClearance(scale));
+ 			}
+ 		}
+ 		controller.rotation = command.rotation;
+@@ -122,7 +147,11 @@
+ 	{
+ 		if (GTPlayer.Instance == null || GorillaTagger.Instance == null) return;
+ 		float dt = Mathf.Clamp(Time.deltaTime, 0.001f, 0.04f);
+-		observedContactVelocity = (GorillaTagger.Instance.headCollider.transform.position - commandFrameHead) / dt;
++		// Rig translation excludes headset bob/pitch; the prefix begins after some
++		// physics motion, so use native outgoing velocity separately for flight.
++		observedContactVelocity = (GTPlayer.Instance.transform.position - commandFrameRig) / dt;
++		observedDepartureVelocity = GTPlayer.Instance.GetComponent<Rigidbody>().linearVelocity;
++		departureSampleValid = true;
+ 		bool active = ControllerInputPoller.instance != null && ControllerInputPoller.instance.rightControllerSecondaryButton;
+ 		stalledContactTime = active && strokeCommanded && Vector3.Dot(observedContactVelocity, contactTravelIntent.normalized) < 0.1f
+ 			? stalledContactTime + dt : 0f;
+@@ -133,6 +162,84 @@
+ 		}
+ 	}
+ 
++	private static float NativeBranchLaunchGain()
++	{
++		var player = GTPlayer.Instance;
++		float extra = NativeExtraVelocity != null ? (float)NativeExtraVelocity.Invoke(player, null) : 1f;
++		float gain = player.jumpMultiplier * player.siJumpMultiplier * extra;
++		if (NativeScaleAdjustment != null) gain = (float)NativeScaleAdjustment.Invoke(player, new object[] { gain });
++		return Mathf.Max(1f, gain);
++	}
++
++	private static bool SettleBranchSupport(Vector3 contact, bool right, Vector3 gaze, float scale)
++	{
++		var hand = right ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
++		bool same = settlingBranchCollider == hand.lastHitInfo.collider && settlingBranchRight == right
++			&& Vector3.Distance(settlingBranchPoint, contact) <= 0.18f * scale;
++		if (!same)
++		{
++			settlingBranchCollider = hand.lastHitInfo.collider;
++			settlingBranchPoint = contact;
++			settlingBranchRight = right;
++			branchSupportElapsed = 0f;
++		}
++		branchSupportElapsed = hand.isColliding && hand.wasColliding
++			? branchSupportElapsed + Mathf.Min(Time.deltaTime, 0.04f) : 0f;
++		if (ContactStroke.IsSupportSettled(hand.isColliding, hand.wasColliding, branchSupportElapsed)) return true;
++		contactTravelIntent = Vector3.zero;
++		SetHandPlacement(right, hand.GetLastPosition(), SurfaceRotation(gaze, hand.lastHitInfo.normal), GetHandReach(right, scale) / scale, true);
++		var other = right ? GTPlayer.Instance.LeftHand : GTPlayer.Instance.RightHand;
++		if (other.isColliding) SetHandPlacement(!right, other.GetLastPosition(), SurfaceRotation(gaze, other.lastHitInfo.normal), GetHandReach(!right, scale) / scale, true);
++		else ReleaseWallHand(!right, gaze, scale);
++		currentLocomotionState = contactMotionNotice = "Branch support settling: no launch on acquisition";
++		return false;
++	}
++
++	private static bool TryAcquireStandingBranch(Transform head, Vector3 gaze, float scale)
++	{
++		// A mesh ray below the head proposes a support reach; it is NEVER a hit-off
++		// until the native hand solver confirms actual contact on a later frame.
++		if (!Physics.Raycast(head.position, Vector3.down, out var hit, Mathf.Max(GetHandReach(true, scale), GetHandReach(false, scale)),
++			ContactMask, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.35f || !IsBranchSurface(hit.collider, hit.point, scale)) return false;
++		bool right = Vector3.Distance(GTPlayer.Instance.RightHand.GetLastPosition(), hit.point)
++			<= Vector3.Distance(GTPlayer.Instance.LeftHand.GetLastPosition(), hit.point);
++		Vector3 palm = hit.point + hit.normal * ContactStroke.PalmStandoff(PalmRadius(scale));
++		if (Vector3.Distance(head.position, palm) > GetHandReach(right, scale)) return false;
++		contactTravelIntent = Vector3.zero;
++		bool reaching = TryPlaceBranchAcquisition(right, palm, hit.collider, hit.point, gaze, scale);
++		ReleaseWallHand(!right, gaze, scale);
++		currentLocomotionState = contactMotionNotice = reaching ? "Acquiring branch beneath: waiting for native palm contact"
++			: "Branch beneath: palm approach obstructed";
++		return true;
++	}
++
++	private static bool TryPlaceBranchAcquisition(bool right, Vector3 goal, Collider? collider, Vector3 point, Vector3 gaze, float scale)
++	{
++		if (collider == null || collider.isTrigger || IsPlayerCollider(collider)) return false;
++		var hand = right ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
++		if (hand.isColliding || hand.wasColliding)
++		{
++			if (hand.lastHitInfo.collider == collider && Vector3.Distance(hand.lastHitInfo.point, point) < 0.18f * scale)
++				SetHandPlacement(right, hand.GetLastPosition(), SurfaceRotation(gaze, hand.lastHitInfo.normal), GetHandReach(right, scale) / scale, true);
++			else ReleaseWallHand(right, gaze, scale);
++			return true;
++		}
++		Vector3 from = hand.GetLastPosition();
++		Vector3 delta = goal - from;
++		float hitDistance = -1f;
++		if (Physics.CheckSphere(from, PalmRadius(scale) * 0.98f, ContactMask, QueryTriggerInteraction.Ignore)) return false;
++		if (delta.sqrMagnitude > 0.000001f && Physics.SphereCast(from, PalmRadius(scale), delta.normalized, out var hit,
++			delta.magnitude, ContactMask, QueryTriggerInteraction.Ignore))
++		{
++			if (hit.collider != collider || Vector3.Distance(hit.point, point) > 0.18f * scale) return false;
++			hitDistance = hit.distance;
++		}
++		Vector3 target = ContactStroke.AcquisitionTarget(from, goal, 6f * scale, Time.deltaTime,
++			hitDistance, ContactStroke.ContactCompression(PalmRadius(scale), scale));
++		SetHandPlacement(right, target, SurfaceRotation(gaze, goal - point), GetHandReach(right, scale) / scale, true);
++		return true;
++	}
++
+ 	private static readonly FieldInfo? HandArmLengthField = typeof(GTPlayer.HandState).GetField("maxArmLength", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+ 
+ 	private static float GetHandReach(bool isRight, float scale)
+@@ -367,7 +474,8 @@
+ 			SetHandPlacement(false, supportTarget, hasGroundSupport ? SurfaceRotation(gaze, transitionSupportNormal) : leftGroundRot,
+ 				GetHandReach(false, scale) / scale, hasGroundSupport);
+ 		}
+-		SetHandPlacement(isRight, point + normal * ContactStroke.PalmStandoff(PalmRadius(scale)),
++		if (branchOnly) TryPlaceBranchAcquisition(isRight, point + normal * ContactStroke.PalmStandoff(PalmRadius(scale)), collider, point, gaze, scale);
++		else SetHandPlacement(isRight, point + normal * ContactStroke.PalmStandoff(PalmRadius(scale)),
+ 			SurfaceRotation(gaze, normal), GetHandReach(isRight, scale) / scale, true);
+ 		currentLocomotionState = branchOnly ? "Ground-to-Branch Contact Reach" : "Ground-to-Wall Contact Reach";
+ 		return true;
+@@ -418,7 +526,8 @@
+ 			if (transitionLostContactTime > 0.3f) transitionContactCollider = null;
+ 		}
+ 		Vector3 target = point + normal * ContactStroke.PalmStandoff(PalmRadius(scale));
+-		SetHandPlacement(isRight, target, SurfaceRotation(gaze, normal), GetHandReach(isRight, scale) / scale, true);
++		if (branchOnly) TryPlaceBranchAcquisition(isRight, target, collider, point, gaze, scale);
++		else SetHandPlacement(isRight, target, SurfaceRotation(gaze, normal), GetHandReach(isRight, scale) / scale, true);
+ 		bool other = !isRight;
+ 		SetHandPlacement(other, GetRealControllerWorldPos(other), GetRealControllerWorldRot(other), GetHandReach(other, scale) / scale);
+ 		currentLocomotionState = branchOnly ? "Ground-to-Branch Contact Reach" : "Ground-to-Wall Contact Reach";
+@@ -440,7 +549,8 @@
+ 			Vector3 normal = hand.lastHitInfo.normal.normalized;
+ 			if (Mathf.Abs(normal.y) < 0.35f && !hand.lastHitInfo.collider.name.ToLowerInvariant().Contains("branch")) continue;
+ 			if (Vector3.Distance(head.position, hand.lastHitInfo.point) > GetHandReach(isRight, scale) + PalmRadius(scale)) continue;
+-			if (Time.time - lastSwungTimestamp < 0.15f && Vector3.Distance(hand.lastHitInfo.point, lastSwungTarget) < 0.6f * scale) continue;
++			// Native contact is authoritative even just after an aborted stroke.
++			// A time blacklist here discarded the only support while replanning.
+ 			if (HasCommittedBranchContact(hand.lastHitInfo.collider, hand.lastHitInfo.point, scale))
+ 			{
+ 				lockedBranchTarget = Vector3.zero;
+@@ -546,7 +656,7 @@
+ 		{
+ 			float time = 0.18f + i * 0.04f;
+ 			if (!ContactStroke.TryTransferAtTime(head, plan.arrival, Physics.gravity, time, limit, normal, out var candidate)
+-				|| !ContactStroke.IsGazeAligned(candidate, gaze) || candidate.sqrMagnitude >= best) continue;
++				|| !ContactStroke.IsDirectedDeparture(candidate, plan.palm - head, gaze, scale) || candidate.sqrMagnitude >= best) continue;
+ 			best = candidate.sqrMagnitude;
+ 			bestTime = time;
+ 		}
+@@ -558,7 +668,7 @@
+ 			float time = bestTime + offset;
+ 			if (time < 0.18f || time > 1.38f
+ 				|| !ContactStroke.TryTransferAtTime(head, plan.arrival, Physics.gravity, time, limit, normal, out var candidate)
+-				|| !ContactStroke.IsGazeAligned(candidate, gaze) || !IsFlightCorridorClear(head, candidate, time, scale)) continue;
++				|| !ContactStroke.IsDirectedDeparture(candidate, plan.palm - head, gaze, scale) || !IsFlightCorridorClear(head, candidate, time, scale)) continue;
+ 			launch = candidate;
+ 			flightTime = time;
+ 			break;
+@@ -589,7 +699,7 @@
+ 				lockedTargetTime = Time.time;
+ 			}
+ 		}
+-		Vector3 intentOrigin = isBranchSwinging ? branchSwingContact : head;
++		Vector3 intentOrigin = head;
+ 		bool changed = ContactStroke.ShouldRetargetBranch(intentOrigin, lockedBranchTarget, gaze);
+ 		if (isBranchSwinging && !branchReleasing)
+ 		{
+@@ -600,7 +710,7 @@
+ 			if (changed && branchSwingCollider != null && Time.time >= branchSteerScanTime)
+ 			{
+ 				branchSteerScanTime = Time.time + 0.06f;
+-				Vector3 proposed = GetGazeTargetedBranch(branchSwingContact, gaze, scale, branchSwingContact);
++				Vector3 proposed = GetGazeTargetedBranch(head, gaze, scale, branchSwingContact);
+ 				if (proposed != Vector3.zero && TryPlanBranchCatch(head, proposed, branchSwingPush, gaze,
+ 					GTPlayer.Instance.maxJumpSpeed * scale * 0.92f, scale, out var launch, out var flight))
+ 				{
+@@ -620,6 +730,9 @@
+ 			}
+ 		}
+ 		if (!changed) return;
++		// Once release has begun, keep its catch. Native momentum cannot follow
++		// a newly selected marker without another real contact.
++		if (isBranchSwinging && branchReleasing) return;
+ 		// During flight keep the feasible catch instead of steering a marker while
+ 		// native momentum continues toward the old limb. Replan after real contact.
+ 		if (!isBranchSwinging && plannedBranchCatch.collider != null) return;
+@@ -627,13 +740,15 @@
+ 		lockedBranchTarget = Vector3.zero;
+ 		branchCatchCollider = null;
+ 		targetedNextBranch = Vector3.zero;
+-		// Never continue the old push after an explicit direction reversal. Withdraw first.
+-		if (isBranchSwinging && !branchReleasing)
++		// A gaze reversal is not permission to drop the supporting branch.
++		if (isBranchSwinging)
+ 		{
+-			branchReleasing = true;
+-			branchReleaseTime = Time.time;
++			isBranchSwinging = false;
++			branchStrokeVelocity = Vector3.zero;
++			nextBranchPlanRetry = Time.time + 0.06f;
++			lastBranchPlanGaze = gaze;
+ 		}
+-		contactMotionNotice = "Direction changed: releasing old stroke / reacquiring";
++		contactMotionNotice = "Direction changed: retaining support / replanning";
+ 	}
+ 
+ 	private static void StartBranchTopPull(Vector3 contact, Vector3 normal, bool handRight, Vector3 gaze, float scale)
+@@ -647,6 +762,7 @@
+ 		branchSwingHandRight = lastBranchHandRight = handRight;
+ 		branchSwingStartTime = Time.time;
+ 		branchPushElapsed = branchLostContactTime = 0f;
++		branchStrokeVelocity = Vector3.zero;
+ 		branchReleasing = false;
+ 		isBranchSwinging = true;
+ 		contactMotionNotice = "Confirmed top contact: upward gaze pull";
+@@ -780,6 +896,7 @@
+ 	private static void BeginBranchStroke(Vector3 contact, Vector3 normal, bool handRight, Vector3 forward, float scale)
+ 	{
+ 		Vector3 head = GorillaTagger.Instance.headCollider.transform.position;
++		if (!SettleBranchSupport(contact, handRight, forward, scale)) return;
+ 		if (Time.time < nextBranchPlanRetry && Vector3.Dot(lastBranchPlanGaze, forward) > 0.995f)
+ 		{
+ 			contactTravelIntent = Vector3.zero;
+@@ -801,12 +918,12 @@
+ 			plannedBranchCatch = default;
+ 		}
+ 		Vector3 proposed = lockedBranchTarget != Vector3.zero ? lockedBranchTarget : targetedNextBranch;
+-		if (proposed == Vector3.zero) proposed = GetGazeTargetedBranch(contact, forward, scale, contact);
++		if (proposed == Vector3.zero) proposed = GetGazeTargetedBranch(head, forward, scale, contact);
+ 		if (proposed == Vector3.zero && activePathNodes.Count > 1) proposed = activePathNodes[1];
+ 		if (proposed != Vector3.zero && !ContactStroke.IsBranchTargetCandidate(contact, proposed, contact, forward, scale))
+ 			proposed = Vector3.zero;
+ 		if (proposed != Vector3.zero && Vector3.Distance(contact, proposed) < 0.45f * scale)
+-			proposed = GetGazeTargetedBranch(contact, forward, scale, contact);
++			proposed = GetGazeTargetedBranch(head, forward, scale, contact);
+ 		if (proposed != Vector3.zero && Vector3.Distance(head, proposed) > GetHandReach(!handRight, scale)
+ 			&& ContactStroke.ShouldDropToBranch(contact, proposed, forward, scale))
+ 		{
+@@ -886,9 +1003,12 @@
+ 		float flightTime = 0f;
+ 		bool planned = proposed != Vector3.zero && TryPlanBranchCatch(head, proposed, normal, forward,
+ 			nativeLimit * 0.92f, scale, out launch, out flightTime);
+-		if (!planned)
++		bool explicitGazeTarget = Physics.Raycast(head, forward.normalized, out var directGaze, 9.5f * scale,
++			ContactMask, QueryTriggerInteraction.Ignore) && IsBranchSurface(directGaze.collider, directGaze.point, scale)
++			&& proposed != Vector3.zero && Vector3.Distance(proposed, directGaze.point) < 0.18f * scale;
++		if (!planned && !explicitGazeTarget)
+ 		{
+-			// Search a safer, closer transfer instead of knowingly releasing toward an impossible gap.
++			// Search a safer, closer transfer only when no specific visible branch owns intent.
+ 			float best = float.PositiveInfinity;
+ 			Vector3 safe = Vector3.zero;
+ 			BranchCatchPlan safePlan = default;
+@@ -918,12 +1038,8 @@
+ 		}
+ 		if (!planned)
+ 		{
+-			// A real top contact may pull upward in gaze without inventing a destination.
+-			if (normal.y >= 0.35f && forward.y > 0.15f)
+-			{
+-				StartBranchTopPull(contact, normal, handRight, forward, scale);
+-				return;
+-			}
++			// Standing on top is not permission for an untargeted upward shove.
++			// Only the dedicated confirmed reach-over maneuver owns a top-only pull.
+ 			// No fabricated destination or fixed horizontal vault when the route is infeasible.
+ 			lockedBranchTarget = Vector3.zero;
+ 			plannedBranchCatch = default;
+@@ -952,6 +1068,7 @@
+ 		lastSwungTimestamp = Time.time;
+ 		branchSwingStartTime = Time.time;
+ 		branchPushElapsed = 0f;
++		branchStrokeVelocity = Vector3.zero;
+ 		branchLostContactTime = 0f;
+ 		branchReleasing = false;
+ 		isBranchSwinging = true;
+@@ -976,6 +1093,7 @@
+ 		float dt = Mathf.Min(Time.deltaTime, 0.04f);
+ 		Vector3 head = GorillaTagger.Instance.headCollider.transform.position;
+ 		Vector3 observed = observedContactVelocity;
++		Vector3 departure = departureSampleValid ? observedDepartureVelocity : Vector3.zero;
+ 		if (!branchReleasing) contactTravelIntent = branchLaunchDirection;
+ 		contactTransferPush = !branchReleasing;
+ 		bool confirmed = hand.isColliding && hand.lastHitInfo.collider == branchSwingCollider;
+@@ -1012,13 +1130,17 @@
+ 				currentLocomotionState = contactMotionNotice = "Upward pull gained travel: retaining top / replanning";
+ 				return;
+ 			}
+-			if (plannedBranchCatch.collider != null && branchPushElapsed >= 0.07f)
++			if (departureSampleValid && plannedBranchCatch.collider != null
++				&& ContactStroke.IsDirectedDeparture(departure, plannedBranchCatch.palm - head, branchPushGaze, scale))
+ 			{
+-				for (float t = 0.08f; t < 1.2f; t += 0.04f)
++				var catcher = active ? GTPlayer.Instance.LeftHand : GTPlayer.Instance.RightHand;
++				Vector3 staging = plannedBranchCatch.point + plannedBranchCatch.normal * (PalmRadius(scale) + 0.06f * scale);
++				float lead = Mathf.Max(0.06f, Vector3.Distance(catcher.GetLastPosition(), staging) / (6f * scale));
++				for (float t = lead; t < 1.4f; t += 0.02f)
+ 				{
+-					Vector3 arrival = ContactStroke.PredictPosition(head, observed, Physics.gravity, t);
+-					if (!ContactStroke.IsCatchWindow(arrival, plannedBranchCatch.palm, plannedBranchCatch.normal,
+-						GetHandReach(!active, scale), PalmRadius(scale)) || !IsFlightCorridorClear(head, observed, t, scale)) continue;
++					if (!ContactStroke.IsCatchTimingWindow(head, departure, Physics.gravity, plannedBranchCatch.palm,
++						plannedBranchCatch.normal, GetHandReach(!active, scale), PalmRadius(scale), t, 0.06f)
++						|| !IsFlightCorridorClear(head, departure, t + 0.03f, scale)) continue;
+ 					velocityReady = true;
+ 					break;
+ 				}
+@@ -1053,15 +1175,23 @@
+ 				Vector3 from = hand.GetLastPosition();
+ 				Vector3 localNormal = confirmed ? hand.lastHitInfo.normal.normalized : branchSwingPush;
+ 				if (confirmed) branchSwingPush = localNormal;
+-				Vector3 candidate = ContactStroke.BranchPushCandidate(from, branchLaunchDirection, localNormal,
++				branchStrokeVelocity = ContactStroke.BranchStrokeVelocity(branchLaunchDirection, branchStrokeVelocity,
++					NativeBranchLaunchGain(), branchPushElapsed, scale, dt);
++				Vector3 candidate = ContactStroke.BranchPushCandidate(from, branchStrokeVelocity, localNormal,
+ 					scale, dt, 0f);
+ 				Vector3 surfaceProbe = from + Vector3.ProjectOnPlane(candidate - from, localNormal);
+ 				if (branchSwingCollider != null && TryProjectContact(branchSwingCollider, surfaceProbe, localNormal, scale, out var point, out var normal))
+ 				{
+ 					Vector3 intendedSurface = from + Vector3.ProjectOnPlane(candidate - from, localNormal);
+-					Vector3 target = confirmed
+-						? ContactStroke.BranchPushTarget(from, intendedSurface, localNormal, branchLaunchDirection, dt)
+-						: point + normal * PalmRadius(scale);
++					Vector3 target = ContactStroke.BranchPushTarget(from, intendedSurface, localNormal, branchStrokeVelocity, dt);
++					if (!confirmed)
++					{
++						contactTravelIntent = Vector3.zero;
++						TryPlaceBranchAcquisition(active, point + normal * ContactStroke.PalmStandoff(PalmRadius(scale)),
++							branchSwingCollider, point, branchPushGaze, scale);
++						ReleaseWallHand(!active, branchPushGaze, scale);
++						return;
++					}
+ 					if (confirmed) target = ContactStroke.ReachLimitedStroke(from, target, GorillaTagger.Instance.headCollider.transform.position, GetHandReach(active, scale));
+ 					strokeCommanded = confirmed;
+ 					SetHandPlacement(active, target, SurfaceRotation(branchLaunchDirection, normal), GetHandReach(active, scale) / scale, true);
+@@ -1079,12 +1209,11 @@
+ 		}
+ 		if (branchReleasing)
+ 		{
+-			float p = Mathf.Clamp01((Time.time - branchReleaseTime) / 0.08f);
+ 			contactTransferPush = false;
+ 			SetHandPlacement(active, ContactStroke.WallReleaseTarget(hand.GetLastPosition(), branchSwingPush, RecoveryClearance(scale)),
+ 				SurfaceRotation(branchLaunchDirection, branchSwingPush), GetHandReach(active, scale) / scale, true);
+ 			currentLocomotionState = "Committed Branch Release / Catch";
+-			if (p >= 1f)
++			if (!hand.isColliding && !hand.wasColliding)
+ 			{
+ 				isBranchSwinging = false;
+ 				branchSwingCollider = null;
+@@ -1117,7 +1246,7 @@
+ 		staging = ContactStroke.ClampReach(staging, head, GetHandReach(isRight, scale) * 0.9f);
+ 		Vector3 from = hand.GetLastPosition();
+ 		if (!IsPalmPathClear(from, staging, PalmRadius(scale))) return false;
+-		SetHandPlacement(isRight, Vector3.MoveTowards(from, staging, 10f * scale * Mathf.Min(Time.deltaTime, 0.04f)),
++		SetHandPlacement(isRight, Vector3.MoveTowards(from, staging, 6f * scale * Mathf.Min(Time.deltaTime, 0.04f)),
+ 			SurfaceRotation(branchLaunchDirection, plannedBranchCatch.normal), GetHandReach(isRight, scale) / scale, true);
+ 		return true;
+ 	}
+@@ -1175,6 +1304,8 @@
+ 					|| plant.collider != plan.collider || Vector3.Distance(plant.point, point) > 0.15f * scale) return false;
+ 			}
+ 		}
++		if (!hand.isColliding)
++			return TryPlaceBranchAcquisition(isRight, targetPos, plan.collider, point, to, scale);
+ 		SetHandPlacement(isRight, targetPos,
+ 			SurfaceRotation(to, catchNormal), GetHandReach(isRight, scale) / scale, true);
+ 		currentLocomotionState = "Committed Branch Catch";
+@@ -1464,8 +1595,7 @@
+ 			if (transitionContactIsWall)
+ 				return ReachTowardSurface(false, head, gaze, scale);
+ 			Vector3 target = transitionContactPoint + transitionContactNormal * ContactStroke.PalmStandoff(PalmRadius(scale));
+-			SetHandPlacement(transitionContactRight, target, SurfaceRotation(gaze, transitionContactNormal),
+-				GetHandReach(transitionContactRight, scale) / scale, true);
++			TryPlaceBranchAcquisition(transitionContactRight, target, transitionContactCollider, transitionContactPoint, gaze, scale);
+ 			if (transitionSupportCollider != null && TryProjectContact(transitionSupportCollider, transitionSupportPoint,
+ 				transitionSupportNormal, scale, out var supportPoint, out var supportNormal))
+ 			{
+@@ -1622,12 +1752,16 @@
+ 	{
+ 		branchSwingCollider = null;
+ 		branchWrapCollider = null;
++		branchReleasing = false;
+ 		branchSteerScanTime = nextBranchPlanRetry = nextBranchLaunchSolve = 0f;
+ 		plannedBranchCatch = default;
+ 		lockedBranchTarget = Vector3.zero;
+ 		nextRescueScan = 0f;
+ 		rightSolverCommand.valid = leftSolverCommand.valid = false;
+-		observedContactVelocity = Vector3.zero;
++		observedContactVelocity = observedDepartureVelocity = branchStrokeVelocity = Vector3.zero;
++		departureSampleValid = false;
++		settlingBranchCollider = null;
++		branchSupportElapsed = 0f;
+ 		stalledContactTime = 0f;
+ 		strokeCommanded = false;
+ 		contactTravelIntent = Vector3.zero;

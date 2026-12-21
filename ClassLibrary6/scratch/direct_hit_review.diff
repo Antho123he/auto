@@ -1,0 +1,408 @@
+--- before/ContactLocomotion.cs
++++ ContactLocomotion.cs
+@@ -16,6 +16,9 @@
+ 	private static float branchPushElapsed;
+ 	private static float branchLostContactTime;
+ 	private static bool branchReleasing;
++	private static bool directBranchHit;
++	private static float nextDirectBranchRetry;
++	private static Vector3 failedDirectGaze;
+ 	private static float branchReleaseTime;
+ 	private static float lockedTargetTime;
+ 	private static float nextRescueScan;
+@@ -1015,6 +1018,13 @@
+ 		bool retainedSupport = heldSupport.isColliding && heldSupport.lastHitInfo.collider == settlingBranchCollider
+ 			&& Vector3.Distance(heldSupport.lastHitInfo.point, settlingBranchPoint) <= 0.18f * scale;
+ 		bool firstRight = retainedSupport ? settlingBranchRight : !lastBranchHandRight;
++		var preferred = firstRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
++		var alternate = firstRight ? GTPlayer.Instance.LeftHand : GTPlayer.Instance.RightHand;
++		// A new useful native palm wins over an old opposing face. Merely touching
++		// a second patch must not force a release/replant cycle before the hit.
++		if (!ContactStroke.IsUsefulBranchContact(preferred.lastHitInfo.normal, head.forward)
++			&& alternate.isColliding && IsBranchTravelSurface(alternate.lastHitInfo.collider, alternate.lastHitInfo.point, scale)
++			&& ContactStroke.IsUsefulBranchContact(alternate.lastHitInfo.normal, head.forward)) firstRight = !firstRight;
+ 		for (int i = 0; i < 2; i++)
+ 		{
+ 			// Keep a settling/held palm's ownership while it remains real. Alternation
+@@ -1023,6 +1033,8 @@
+ 			var hand = isRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+ 			if (!hand.isColliding || hand.lastHitInfo.collider == null || !IsBranchTravelSurface(hand.lastHitInfo.collider, hand.lastHitInfo.point, scale)) continue;
+ 			if (IsIdleBranchCoolingDown(hand.lastHitInfo.collider, hand.lastHitInfo.point, scale)) continue;
++			if (hand.lastHitInfo.collider == releasedWoodCollider && Time.time < releasedWoodUntil
++				&& Vector3.Distance(hand.lastHitInfo.point, releasedWoodPoint) < 0.35f * scale) continue;
+ 			bool rescueContact = automaticWoodCollider != null && hand.lastHitInfo.collider == automaticWoodCollider
+ 				&& Vector3.Distance(hand.lastHitInfo.point, automaticWoodPoint) < 0.2f * scale;
+ 			if (HasReleasedBranchCatch && !HasCommittedBranchContact(hand.lastHitInfo.collider, hand.lastHitInfo.point, scale))
+@@ -1221,6 +1233,9 @@
+ 		contactTravelIntent = gaze;
+ 		contactTransferPush = false;
+ 		if (branchWrapCollider != null) return;
++		// Direct hits read live gaze in execution; route selection cannot cancel or
++		// redirect them, even if a highlighted catch lies elsewhere.
++		if (directBranchHit) return;
+ 		if (!isBranchSwinging && lockedBranchTarget != Vector3.zero && branchCatchCollider == null
+ 			&& plannedBranchCatch.collider == null && Time.time >= branchSteerScanTime)
+ 		{
+@@ -1289,6 +1304,7 @@
+ 
+ 	private static void StartBranchTopPull(Vector3 contact, Vector3 normal, bool handRight, Vector3 gaze, float scale)
+ 	{
++		if (TryStartDirectBranchHit(contact, normal, handRight, gaze, scale)) return;
+ 		lockedBranchTarget = targetedNextBranch = Vector3.zero;
+ 		plannedBranchCatch = default;
+ 		branchLaunchDirection = gaze.normalized * Mathf.Min(branchSpeed * scale, GTPlayer.Instance.maxJumpSpeed * scale * 0.85f);
+@@ -1438,6 +1454,7 @@
+ 
+ 	private static void BeginBranchStroke(Vector3 contact, Vector3 normal, bool handRight, Vector3 forward, float scale)
+ 	{
++		if (TryStartDirectBranchHit(contact, normal, handRight, forward, scale)) return;
+ 		Vector3 head = GorillaTagger.Instance.headCollider.transform.position;
+ 		if (RecoverIdleBranchSupport(contact, handRight, forward, scale)) return;
+ 		if (branchNeedsReplant)
+@@ -1681,6 +1698,144 @@
+ 		PlayHandTap(!handRight, GetSurfaceSoundIndex(branchSwingCollider), GetAuthenticTapVolume());
+ 	}
+ 
++	private static bool TryStartDirectBranchHit(Vector3 contact, Vector3 normal, bool right, Vector3 gaze, float scale)
++	{
++		var hand = right ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
++		if (Time.time < nextDirectBranchRetry && ContactStroke.IsCurrentBranchGaze(failedDirectGaze, gaze)) return false;
++		float speed = Mathf.Min(Mathf.Clamp(branchSpeed, 2f, 14f) * scale, GTPlayer.Instance.maxJumpSpeed * scale * 0.92f);
++		if (hand.lastHitInfo.collider == null || !ContactStroke.TryDirectBranchLaunch(hand.isColliding, gaze, normal, speed, out var launch)) return false;
++		// No receiving branch, settling timer, handoff animation or retry cooldown
++		// may veto a fresh feasible hit from actual wood contact. Only a just-failed
++		// physical stroke has a bounded retry cooldown.
++		branchSwingCollider = hand.lastHitInfo.collider;
++		branchSwingContact = contact;
++		branchSwingPush = normal.normalized;
++		branchSwingHandRight = lastBranchHandRight = right;
++		branchLaunchDirection = launch;
++		branchPushGaze = gaze;
++		branchSwingStartTime = Time.time;
++		branchPushElapsed = branchLostContactTime = stalledContactTime = 0f;
++		branchStrokeVelocity = Vector3.zero;
++		branchNeedsReplant = branchReplantTargetValid = branchIdleReleasing = false;
++		branchIdleElapsed = branchSupportElapsed = 0f;
++		lockedBranchTarget = targetedNextBranch = Vector3.zero;
++		plannedBranchCatch = default;
++		branchCatchCollider = automaticWoodCollider = branchWrapCollider = null;
++		branchCatchDeadline = 0f;
++		activePathNodes.Clear();
++		if (branchPathLine != null) branchPathLine.enabled = false;
++		if (branchHitMarkerLine != null) branchHitMarkerLine.enabled = false;
++		ClearGroundTransition();
++		wallStrokeCollider = doubleWallLeft = doubleWallRight = wallManeuverSource = null;
++		branchReleasing = false;
++		directBranchHit = isBranchSwinging = true;
++		contactMotionNotice = "Direct gaze hit-off: no catch required";
++		return true;
++	}
++
++	private static void ExecuteDirectBranchHit(float scale)
++	{
++		bool right = branchSwingHandRight;
++		var hand = right ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
++		Vector3 gaze = GorillaTagger.Instance.headCollider.transform.forward;
++		Vector3 head = GorillaTagger.Instance.headCollider.transform.position;
++		float dt = Mathf.Clamp(Time.deltaTime, 0f, 0.04f);
++		Collider? source = branchSwingCollider;
++		bool confirmed = source != null && hand.isColliding && hand.lastHitInfo.collider == source;
++		if (!branchReleasing && !confirmed)
++		{
++			// The native solver already let go. Do not swipe or steer in air.
++			branchReleasing = true;
++			branchReleaseTime = Time.time;
++		}
++		if (!branchReleasing)
++		{
++			Vector3 normal = hand.lastHitInfo.normal.normalized;
++			float speed = Mathf.Min(Mathf.Clamp(branchSpeed, 2f, 14f) * scale, GTPlayer.Instance.maxJumpSpeed * scale * 0.92f);
++			if (!ContactStroke.TryDirectBranchLaunch(confirmed, gaze, normal, speed, out var launch))
++			{
++				directBranchHit = isBranchSwinging = false;
++				branchStrokeVelocity = contactTravelIntent = Vector3.zero;
++				contactTransferPush = false;
++				SetHandPlacement(right, hand.GetLastPosition(), SurfaceRotation(gaze, normal), GetHandReach(right, scale) / scale, true);
++				ReleaseWallHand(!right, gaze, scale);
++				contactMotionNotice = "Gaze enters supporting wood: holding / repositioning";
++				return;
++			}
++			branchSwingPush = normal;
++			branchPushGaze = gaze;
++			branchLaunchDirection = contactTravelIntent = launch;
++			contactTransferPush = true;
++			branchPushElapsed += dt;
++			float gain = NativeBranchLaunchGain();
++			bool ready = ContactStroke.DirectBranchReleaseReady(observedContactVelocity,
++				departureSampleValid ? observedDepartureVelocity : Vector3.zero, launch, gain, branchPushElapsed, scale);
++			if (ready)
++			{
++				branchReleasing = true;
++				branchReleaseTime = Time.time;
++			}
++			else
++			{
++				Vector3 from = hand.GetLastPosition();
++				branchStrokeVelocity = ContactStroke.DirectBranchStrokeVelocity(launch, branchStrokeVelocity, gain, branchPushElapsed, scale, dt);
++				Vector3 probe = from - Vector3.ProjectOnPlane(branchStrokeVelocity, normal) * dt;
++				Vector3 shortened = from, nextNormal = normal;
++				bool verified = source != null && TryVerifiedStrokeStep(source, from, probe, normal, scale,
++					out shortened, out var point, out nextNormal);
++				float fraction = probe == from ? 1f : Mathf.Clamp01((shortened - from).magnitude / (probe - from).magnitude);
++				Vector3 target = ContactStroke.BranchPushTarget(from, shortened, normal, branchStrokeVelocity * fraction, dt);
++				target = ContactStroke.BranchContactTarget(from, target, normal, launch, PalmRadius(scale), scale);
++				target = ContactStroke.ReachLimitedStroke(from, target, head, GetHandReach(right, scale));
++				if (!verified || ContactStroke.ShouldReplantFacet(normal, nextNormal)
++					|| (from - target).sqrMagnitude < 0.00000001f || stalledContactTime > 0.18f || Time.time - branchSwingStartTime > 0.35f)
++				{
++					// Failed traction/edge is NOT a successful launch or permission to
++					// drop. Retain actual support and let the local replant recover.
++					directBranchHit = isBranchSwinging = false;
++					branchStrokeVelocity = contactTravelIntent = Vector3.zero;
++					contactTransferPush = false;
++					SetHandPlacement(right, from, SurfaceRotation(gaze, normal), GetHandReach(right, scale) / scale, true);
++					ReleaseWallHand(!right, gaze, scale);
++					nextDirectBranchRetry = Time.time + 0.15f;
++					failedDirectGaze = gaze;
++					branchNeedsReplant = true;
++					branchReplantSupportRight = right;
++					branchReplantStarted = Time.time;
++					branchReplantTargetValid = false;
++					NoteMovementGeometry("direct hit blocked by bark/reach/traction");
++					contactMotionNotice = "Direct hit blocked: retaining real support";
++					return;
++				}
++				strokeCommanded = true;
++				SetHandPlacement(right, target, SurfaceRotation(gaze, normal), GetHandReach(right, scale) / scale, true);
++				// Only the supporting palm owns propulsion. A free XR return is
++				// passive acquisition, not permission for a second accidental push.
++				contactTravelIntent = Vector3.zero;
++				contactTransferPush = false;
++				ReleaseWallHand(!right, gaze, scale);
++				contactTravelIntent = launch;
++				contactTransferPush = true;
++				currentLocomotionState = contactMotionNotice = "Direct gaze hit-off / physical push";
++				return;
++			}
++		}
++		contactTravelIntent = Vector3.zero;
++		contactTransferPush = false;
++		branchStrokeVelocity = Vector3.zero;
++		releasedWoodCollider = branchSwingCollider;
++		releasedWoodPoint = branchSwingContact;
++		releasedWoodUntil = Time.time + 0.18f;
++		ReleaseWallHand(right, gaze, scale);
++		ReleaseWallHand(!right, gaze, scale);
++		currentLocomotionState = contactMotionNotice = "Direct gaze hit-off / release (native momentum)";
++		if ((!hand.isColliding && !hand.wasColliding) || Time.time - branchReleaseTime > 0.15f)
++		{
++			directBranchHit = isBranchSwinging = branchReleasing = false;
++			branchSwingCollider = null;
++		}
++	}
++
+ 	private static Quaternion SurfaceRotation(Vector3 direction, Vector3 normal)
+ 	{
+ 		Vector3 tangent = Vector3.ProjectOnPlane(direction, normal).normalized;
+@@ -1691,6 +1846,7 @@
+ 
+ 	private static void ExecuteBranchStroke(float scale)
+ 	{
++		if (directBranchHit) { ExecuteDirectBranchHit(scale); return; }
+ 		bool active = branchSwingHandRight;
+ 		var hand = active ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+ 		float dt = Mathf.Min(Time.deltaTime, 0.04f);
+@@ -2656,6 +2812,8 @@
+ 
+ 	private static void ClearBranchCommitment()
+ 	{
++		directBranchHit = false;
++		nextDirectBranchRetry = 0f;
+ 		idleBranchCollider = null;
+ 		branchIdleReleasing = false;
+ 		branchIdleElapsed = branchIdleReleaseUntil = 0f;
+@@ -2883,6 +3041,8 @@
+ 	{
+ 		ResetMovementOverlaySignals();
+ 		branchSwingCollider = null;
++		directBranchHit = false;
++		nextDirectBranchRetry = 0f;
+ 		idleBranchCollider = null;
+ 		branchIdleReleasing = false;
+ 		branchIdleElapsed = branchIdleReleaseUntil = 0f;
+--- before/ContactStroke.cs
++++ ContactStroke.cs
+@@ -201,6 +201,31 @@
+ 			if (hitDistance >= 0f) step = Mathf.Min(step, hitDistance + Mathf.Max(0f, compression));
+ 			return from + delta.normalized * step;
+ 		}
++
++		// A hit-off does not require a destination. Preserve yaw AND pitch exactly:
++		// never flatten, add lift, or project an inward gaze into a sideways launch.
++		public static bool TryDirectBranchLaunch(bool contact, Vector3 gaze, Vector3 normal,
++			float speed, out Vector3 launch)
++		{
++			launch = Vector3.zero;
++			if (!contact || speed <= 0f || !IsUsefulBranchContact(normal, gaze)) return false;
++			launch = gaze.normalized * speed;
++			return true;
++		}
++
++		public static Vector3 DirectBranchStrokeVelocity(Vector3 desired, Vector3 previous,
++			float gain, float elapsed, float scale, float dt)
++		{
++			// Reorient existing pace, not old-direction momentum; this changes HAND
++			// input only. Airborne body momentum is still entirely native physics.
++			Vector3 aligned = desired.normalized * Mathf.Max(0f, Vector3.Dot(previous, desired.normalized));
++			return BranchStrokeVelocity(desired, aligned, gain, elapsed, scale, dt);
++		}
++
++		public static bool DirectBranchReleaseReady(Vector3 observed, Vector3 departure, Vector3 desired,
++			float gain, float contactTime, float scale)
++			=> contactTime >= 0.06f && (IsTransferVelocityReady(observed * Mathf.Max(1f, gain), desired, scale)
++				|| IsTransferVelocityReady(departure, desired, scale));
+ 
+ 		public static bool IsSupportSettled(bool contact, bool previousContact, float elapsed)
+ 			=> contact && previousContact && elapsed >= 0.035f;
+--- before/Plugin.cs
++++ Plugin.cs
+@@ -3950,6 +3950,22 @@
+ 				lastPlayerPos = position;
+ 			}
+ 			EnsureBranchesLoaded();
++			// Actual wood hit-off is input-first: neither a wall maneuver nor path
++			// highlighting/next-catch searches may delay it or replace its gaze.
++			if (enableBranches && directBranchHit)
++			{
++				ExecuteBranchStroke(scale);
++				return;
++			}
++			if (enableBranches && !isBranchSwinging
++				&& CheckPhysicalBranchContact(transform, out var directPoint, out var directNormal, out var directRight, out var directOverhead)
++				&& TryStartDirectBranchHit(directPoint, directNormal, directRight, forward, scale))
++			{
++				DisableWallPlatforms();
++				isGroundRunning = false;
++				ExecuteBranchStroke(scale);
++				return;
++			}
+ 			if (enableBranches && ContinueBranchIdleRecovery(forward, scale)) return;
+ 			if (ContinueWallManeuver(forward, scale)) return;
+ 			RefreshBranchIntent(position, forward, scale);
+--- before/check_contact_strokes.ps1
++++ check_contact_strokes.ps1
+@@ -398,25 +398,25 @@
+ Assert ((Calls $type 'BeginHandCommandFrame') -match 'ResetContactStrokes') 'activation edge resets stale launch and departure state'
+ Assert ((Calls $type 'AutoBranch') -match 'TryAcquireStandingBranch') 'standing on a branch has a support-first acquisition path'
+ Assert ((Calls $type 'TryAcquireStandingBranch') -match 'TryPlaceBranchAcquisition' -and (Calls $type 'TryAcquireStandingBranch') -notmatch 'BeginBranchStroke') 'under-head mesh probe cannot fabricate a native hit-off'
+-Assert ((Calls $type 'BeginBranchStroke') -match 'SettleBranchSupport') 'every ordinary branch launch waits for settled support'
++Assert ((Calls $type 'BeginBranchStroke') -match 'SettleBranchSupport') 'infeasible direct-hit fallback still waits for settled support before route planning'
+ Assert ((Calls $type 'TryPlaceBranchAcquisition') -match 'SphereCast' -and (Calls $type 'TryPlaceBranchAcquisition') -match 'AcquisitionTarget') 'first-contact step is stopped at actual sphere hit with bounded compression'
+ Assert ((Calls $type 'ObserveContactResult') -match 'get_linearVelocity') 'flight feedback reads native outgoing rigidbody velocity, not prefix-only head travel'
+ Assert ((Calls $type 'ExecuteBranchStroke') -match 'NativeBranchLaunchGain' -and (Calls $type 'ExecuteBranchStroke') -match 'BranchStrokeVelocity') 'real hand strokes account for native gain and ramp rather than instant full launch'
+ Assert ((Calls $type 'GetGazeTargetedBranch') -match 'Physics::Raycast' -and (Calls $type 'GetGazeTargetedBranch') -match 'IsBranchSurface') 'actual gaze-hit bark takes priority over approximate offsets'
+-Assert ((Calls $type 'BeginBranchStroke') -notmatch 'StartBranchTopPull|TryBeginDirectionalBranchStroke' -and (Calls $type 'BeginBranchStroke') -match 'TryPlanBranchCatch') 'reliability-first branching retains support without a catch plan instead of a target-free blind leap'
++Assert ((Calls $type 'BeginBranchStroke') -notmatch 'StartBranchTopPull|TryBeginDirectionalBranchStroke' -and (Calls $type 'BeginBranchStroke') -match 'TryPlanBranchCatch') 'blocked direct-hit fallback retains verified catch planning rather than manufacturing a sideways leap'
+ Assert ((Calls $type 'ApplySolverHandCommand') -match 'HoldContactTarget') 'unsafe consumption-time branch command retains reachable support instead of dropping it'
+ Assert ((Calls $type 'ExecuteBranchStroke') -match 'IsDirectedDeparture') 'timed release rejects a sideways or backward outgoing trajectory'
+ $releaseOperands = (($type.Methods | Where-Object Name -eq 'ExecuteBranchStroke').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
+ Assert ($releaseOperands -match '::observedDepartureVelocity' -and $releaseOperands -match '::wasColliding') 'release uses measured departure sample and waits for collision-clear feedback'
+ $physicalOperands = (($type.Methods | Where-Object Name -eq 'CheckPhysicalBranchContact').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
+-Assert ($physicalOperands -notmatch '::releasedWoodUntil|::failedWoodUntil|::lastSwungTimestamp') 'aborted push cannot blacklist the only native support; landing timestamp is only a post-catch settling gate'
++Assert ($physicalOperands -notmatch '::failedWoodUntil|::lastSwungTimestamp' -and $physicalOperands -match '::releasedWoodUntil') 'failed acquisition cannot blacklist native support; intentional release alone excludes its local source briefly'
+ $settlingInstructions = @((($type.Methods | Where-Object Name -eq 'BeginBranchStroke').Body.Instructions) | Where-Object { $_.OpCode.Name -match '^call' })
+ $settleIndex = -1; $planIndex = -1
+ for ($i=0; $i -lt $settlingInstructions.Count; $i++) {
+     if ($settlingInstructions[$i].Operand.ToString() -match '::SettleBranchSupport') { $settleIndex=$i }
+     if ($planIndex -lt 0 -and $settlingInstructions[$i].Operand.ToString() -match '::TryPlanBranchCatch') { $planIndex=$i }
+ }
+-Assert ($settleIndex -ge 0 -and $planIndex -gt $settleIndex) 'settling gate precedes any launch planning in the compiled entrypoint'
++Assert ($settleIndex -ge 0 -and $planIndex -gt $settleIndex) 'settling gate precedes fallback route planning, not the direct hit'
+ foreach ($hz in @(72,90,120)) {
+     [single]$dt = 1.0/$hz
+     Assert (![StupidTemplate.Patches.ContactStroke]::IsSupportSettled($true,$false,1)) 'fresh contact never bypasses native previous-contact confirmation'
+@@ -986,6 +986,84 @@
+ Assert ([StupidTemplate.Patches.ContactStroke]::IsCurrentBranchGaze($newGaze,$newGaze)) 'unchanged gaze does not cancel a useful hit'
+ Assert (![StupidTemplate.Patches.ContactStroke]::IsCurrentBranchGaze($zero,$newGaze)) 'missing cached heading cannot authorize a hit'
+ Assert (![StupidTemplate.Patches.ContactStroke]::IsUsefulBranchContact([UnityEngine.Vector3]::new(0.975,0,0.220),$newGaze)) 'report log face opposes gaze: refuse sideways projection rather than fabricate a launch'
++# Report 20261013T012846180Z: actual SmallTree support with useful gaze never
++# issued a stroke because the old controller required a receiving branch.
++# The requested behavior is now a destination-independent hit, not a no-fall route.
++$startDirectCalls = Calls $type 'TryStartDirectBranchHit'
++$executeDirectCalls = Calls $type 'ExecuteDirectBranchHit'
++Assert ($startDirectCalls -match 'TryDirectBranchLaunch' -and $startDirectCalls -notmatch 'SettleBranchSupport|TryPlanBranchCatch|GetGazeTargetedBranch|TryCatchCommittedBranch') 'direct hit starts from contact without planning, settling or handoff gates'
++Assert ((Calls $type 'BeginBranchStroke') -match 'TryStartDirectBranchHit' -and (Calls $type 'StartBranchTopPull') -match 'TryStartDirectBranchHit' -and (Calls $type 'ExecuteBranchStroke') -match 'ExecuteDirectBranchHit') 'ordinary and real wrap-top branch entry/execution paths share the direct controller'
++Assert ($contactSource -match '(?s)Only the supporting palm owns propulsion.*?contactTravelIntent = Vector3.zero;.*?contactTransferPush = false;.*?ReleaseWallHand\(!right, gaze, scale\);') 'non-supporting palm returns as passive acquisition without a second launch intent'
++Assert ($executeDirectCalls -match 'TryDirectBranchLaunch' -and $executeDirectCalls -match 'DirectBranchStrokeVelocity' -and $executeDirectCalls -notmatch 'TryPlanBranchCatch|GetGazeTargetedBranch|TryCatchCommittedBranch') 'every contacted direct frame uses live gaze rather than a catch marker'
++Assert ($executeDirectCalls -match 'TryVerifiedStrokeStep' -and $executeDirectCalls -match 'ReachLimitedStroke' -and $executeDirectCalls -match 'BranchPushTarget' -and $executeDirectCalls -match 'BranchContactTarget') 'direct stroke retains mesh, native reach and full launch safety'
++Assert ($executeDirectCalls -match 'DirectBranchReleaseReady' -and $executeDirectCalls -match 'ReleaseWallHand') 'direct hit releases on actual directed travel without a receiving-surface requirement'
++$directOperands = (($type.Methods | Where-Object Name -eq 'ExecuteDirectBranchHit').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++Assert ($directOperands -match '::isColliding' -and $directOperands -match '::observedContactVelocity' -and $directOperands -match '::observedDepartureVelocity' -and $directOperands -match '::releasedWoodUntil') 'direct path uses observed contact/motion and prevents immediate source recatch'
++foreach ($name in @('ClearBranchCommitment','ResetContactStrokes')) {
++    $ops = (($type.Methods | Where-Object Name -eq $name).Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++    Assert ($ops -match '::directBranchHit' -and $ops -match '::nextDirectBranchRetry') 'disable and reactivation clear direct state and failed-attempt cooldown'
++}
++$dispatch = @(($type.Methods | Where-Object Name -eq 'AutoBranch').Body.Instructions)
++$directAt = -1; $pathAt = -1; $maneuverAt = -1
++for ($i=0; $i -lt $dispatch.Count; $i++) {
++    $op = if ($dispatch[$i].Operand) { $dispatch[$i].Operand.ToString() } else { '' }
++    if ($directAt -lt 0 -and $op -match '::TryStartDirectBranchHit') { $directAt = $i }
++    if ($pathAt -lt 0 -and $op -match '::UpdateBranchPathVisualizer') { $pathAt = $i }
++    if ($maneuverAt -lt 0 -and $op -match '::ContinueWallManeuver') { $maneuverAt = $i }
++}
++Assert ($directAt -ge 0 -and $pathAt -gt $directAt -and $maneuverAt -gt $directAt) 'native-contact direct dispatch precedes visualization and wall ownership'
++$reportNormal = [UnityEngine.Vector3]::new(-0.898,0.403,-0.175).normalized
++$reportLook = [UnityEngine.Vector3]::new(-0.078,0.562,0.824).normalized
++foreach ($scale in @(0.5,1,2)) {
++    foreach ($hz in @(72,90,120)) {
++        [single]$dt = 1.0/$hz
++        foreach ($fixture in @(
++            @{ n=$reportNormal; gaze=$reportLook },
++            @{ n=$up; gaze=[UnityEngine.Vector3]::new(0,0,1) },
++            @{ n=$up; gaze=[UnityEngine.Vector3]::new(1,0.05,0).normalized },
++            @{ n=$up; gaze=[UnityEngine.Vector3]::new(0,1,0) },
++            @{ n=[UnityEngine.Vector3]::new(1,0,0); gaze=[UnityEngine.Vector3]::new(0.2,-0.5,0.8).normalized }
++        )) {
++            $launch=$zero
++            Assert ([StupidTemplate.Patches.ContactStroke]::TryDirectBranchLaunch($true,$fixture.gaze,$fixture.n,6.8*$scale,[ref]$launch)) 'useful actual report/top/side contact starts a hit without a destination'
++            Assert (($launch-$fixture.gaze.normalized*(6.8*$scale)).magnitude -lt 0.00001) 'direct yaw and pitch are exact, including level and shallow gaze with no automatic lift'
++            $stroke=$zero
++            $fullAt=0
++            for ($frame=1; $frame -le 20; $frame++) {
++                $previous=$stroke
++                $stroke=[StupidTemplate.Patches.ContactStroke]::DirectBranchStrokeVelocity($launch,$stroke,1.25,($frame*$dt),$scale,$dt)
++                Assert ($stroke.magnitude -gt 0) 'direct counter-motion begins on first contact frame, no settle timer'
++                Assert (($stroke-$previous).magnitude -le 45*$scale*$dt+0.00002) 'direct prompt command preserves acceleration bound'
++                Assert ([UnityEngine.Vector3]::Dot($stroke.normalized,$fixture.gaze.normalized) -gt 0.99999) 'every direct hand stroke retains exact gaze direction'
++                $from=[UnityEngine.Vector3]::new(0,-0.25,0)*$scale
++                $candidate=[StupidTemplate.Patches.ContactStroke]::BranchPushCandidate($from,$stroke,$fixture.n,$scale,$dt,0)
++                $tangent=$from+[UnityEngine.Vector3]::ProjectOnPlane(($candidate-$from),$fixture.n)
++                $target=[StupidTemplate.Patches.ContactStroke]::BranchPushTarget($from,$tangent,$fixture.n,$stroke,$dt)
++                Assert (($from-$target-$stroke*$dt).magnitude -lt 0.00002) 'direct mesh projection preserves counter-motion in yaw and pitch'
++                $target=[StupidTemplate.Patches.ContactStroke]::BranchContactTarget($from,$target,$fixture.n,$launch,0.03*$scale,$scale)
++                $target=[StupidTemplate.Patches.ContactStroke]::ReachLimitedStroke($from,$target,$zero,1.47*$scale)
++                $tol=[StupidTemplate.Patches.ContactStroke]::ContactCompression(0.03*$scale,$scale)
++                Assert ([StupidTemplate.Patches.ContactStroke]::IsSafeContactTarget($from,$target,$fixture.n,$launch,$false,$tol)) 'delivered placement safety admits representative direct hit including report surface'
++                if (!$fullAt -and ($stroke-$launch/1.25).magnitude -lt 0.0001) { $fullAt=$frame }
++            }
++            Assert ($fullAt*$dt -le 0.14) 'direct representative full command still reaches pace within 140ms'
++            Assert (![StupidTemplate.Patches.ContactStroke]::TryDirectBranchLaunch($false,$fixture.gaze,$fixture.n,6.8*$scale,[ref]$launch)) 'no air swipe or force without actual contact'
++        }
++        $desired=$reportLook*(6.8*$scale)
++        Assert (![StupidTemplate.Patches.ContactStroke]::DirectBranchReleaseReady($zero,$zero,$desired,1.25,0.2,$scale)) 'a timer-only stall never authorizes a direct launch release'
++        Assert (![StupidTemplate.Patches.ContactStroke]::DirectBranchReleaseReady($desired/1.25,$desired,$desired,1.25,0.02,$scale)) 'one-frame incoming momentum cannot masquerade as a completed push'
++        Assert ([StupidTemplate.Patches.ContactStroke]::DirectBranchReleaseReady($desired/1.25,$zero,$desired,1.25,0.08,$scale)) 'actual useful rig counter-motion can release without a catch plan'
++        Assert ([StupidTemplate.Patches.ContactStroke]::DirectBranchReleaseReady($zero,$desired,$desired,1.25,0.08,$scale)) 'native outgoing directed velocity can complete a direct hit'
++        Assert (![StupidTemplate.Patches.ContactStroke]::DirectBranchReleaseReady($desired*(-1),$desired*(-1),$desired,1.25,0.2,$scale)) 'backward actual motion cannot authorize release'
++        $changed=[UnityEngine.Vector3]::new(1,0.2,0).normalized*(6.8*$scale)
++        $turned=[StupidTemplate.Patches.ContactStroke]::DirectBranchStrokeVelocity($changed,$desired/1.25,1.25,0.1,$scale,$dt)
++        Assert ([UnityEngine.Vector3]::Dot($turned.normalized,$changed.normalized) -gt 0.99999) 'head turn cannot retain an old-direction component while still on wood'
++    }
++    $launch=$zero
++    Assert (![StupidTemplate.Patches.ContactStroke]::TryDirectBranchLaunch($true,$reportLook,($reportNormal*(-1)),6.8*$scale,[ref]$launch)) 'inward gaze refuses hit instead of silently projecting it sideways'
++    Assert (![StupidTemplate.Patches.ContactStroke]::TryDirectBranchLaunch($true,$zero,$up,6.8*$scale,[ref]$launch)) 'missing gaze cannot authorize hit'
++    Assert (![StupidTemplate.Patches.ContactStroke]::TryDirectBranchLaunch($true,$reportLook,$zero,6.8*$scale,[ref]$launch)) 'missing support normal cannot authorize hit'
++}
+ $asm.Dispose()
+ Write-Host "Contact stroke regression OK: $script:checks assertions (72/90/120 Hz, +/-50 degree slopes, up/down target selection, full branch counter-motion, scaling release/pressure, bounded wall handoffs, compiled solver wiring)."
+ Write-Host 'These are trajectory/assembly checks, NOT a Unity physics or headset playtest.'

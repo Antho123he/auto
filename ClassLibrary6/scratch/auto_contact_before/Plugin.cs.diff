@@ -1,0 +1,17 @@
+--- ClassLibrary6/scratch/auto_contact_before/Plugin.cs.before	2026-10-12 12:12:28.583848400 -0400
++++ ClassLibrary6/Plugin.cs	2026-10-12 12:15:41.528718600 -0400
+@@ -3984,8 +3984,12 @@
+ 			bool useRightHand = true;
+ 			bool isOverhead = false;
+ 			bool flag2 = enableBranches && !isBranchSwinging && CheckPhysicalBranchContact(transform, out branchContact, out branchNormal, out useRightHand, out isOverhead);
+-			if (enableBranches && !flag2 && !isBranchSwinging && lockedBranchTarget == Vector3.zero
+-				&& TryAcquireStandingBranch(transform, forward, scale)) return;
++			if (enableBranches && !flag2 && !isBranchSwinging && plannedBranchCatch.collider == null
++				&& !IsGroundTransitionActive && !IsWallTransitionActive)
++			{
++				if (TryAcquireStandingBranch(transform, forward, scale)) return;
++				if (TryAutomaticWoodContact(transform, forward, scale)) return;
++			}
+ 			if (flag2)
+ 			{
+ 				targetedNextBranch = GetGazeTargetedBranch(position, forward, scale, branchContact);

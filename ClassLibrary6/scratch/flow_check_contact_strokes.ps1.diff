@@ -1,0 +1,77 @@
+--- 
+
++++ 
+
+@@ -833,6 +833,71 @@
+
+ $beginOperands = (($type.Methods | Where-Object Name -eq 'BeginBranchStroke').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
+ Assert ($beginOperands -match '::branchNeedsReplant' -and $beginOperands -match '::branchReplantStarted') 'failed route planning enters local replant rather than only commanding an indefinite idle hold'
+ Assert ($contactSource -match 'if \(climbing && !retained\) wallActiveRight = !active;') 'unsupported climbing recovery retries the other palm without changing ordinary wall ownership'
++# Flow repair: preserve normal strokes, bound formerly endless handoffs and
++# require actual receiving contact for corner/ledge and red-wall skim changes.
++Assert ((Calls $type 'TryPlanBranchCatch') -match 'BranchTransferScore') 'transfer planner ranks feasible arcs by requested pace rather than minimum speed'
++Assert ((Calls $type 'BeginBranchStroke') -match 'BranchHandoffAvailable') 'nearby handoff cannot monopolize support indefinitely'
++Assert ((Calls $type 'ExecuteBranchStroke') -match 'NeedsBranchReplant') 'branch stroke replants before its supporting palm reaches exhaustion'
++Assert ((Calls $type 'ExecuteWallStroke') -match 'ProbeWallObstacle' -and (Calls $type 'ExecuteWallStroke') -match 'ContinueWallManeuver') 'ordinary wall execution observes obstacles and owns its checked local maneuver'
++Assert ((Calls $type 'AutoBranch') -match 'ContinueWallManeuver') 'in-progress ledge/corner maneuver survives early branch/ground dispatch'
++Assert ((Calls $type 'ProbeWallObstacle') -match 'SphereCast' -and (Calls $type 'ProbeWallObstacle') -match 'IsWallManeuverPatch' -and (Calls $type 'ProbeWallObstacle') -match 'IsPalmPathClear') 'wall proposals require body obstacle observation, useful actual mesh and checked hand route'
++Assert ((Calls $type 'ContinueWallManeuver') -match 'WallManeuverExpired' -and (Calls $type 'ContinueWallManeuver') -match 'TryVerifiedStrokeStep' -and (Calls $type 'ContinueWallManeuver') -match 'IsFlightCorridorClear') 'wall maneuvers have finite acquisition and verified contact-only top pulls'
++$wallManeuverOperands = (($type.Methods | Where-Object Name -eq 'ContinueWallManeuver').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++Assert ($wallManeuverOperands -match '::isColliding' -and $wallManeuverOperands -match '::wasColliding') 'corner handoff and ledge pull require sustained native receiver contact'
++Assert ((Calls $type 'RunWallContactStroke') -match 'CanHandoffWallSkim' -and (Calls $type 'RunWallContactStroke') -match 'StageWallPlant') 'slip slap prepositions the free palm and only alternates on real contact'
++Assert ((Calls $type 'ExecuteDoubleWallStroke') -notmatch 'ProbeWallObstacle|ContinueWallManeuver') 'single-wall obstacle search cannot hijack accepted double-wall motion'
++Assert ((Calls $type 'BuildGroundStrokePose') -notmatch 'WallObstaclePace|ContinueWallManeuver|NeedsBranchReplant') 'ground stroke stays isolated from wall and branch tuning'
++foreach ($scale in @(0.5,1,2)) {
++    $forward = [UnityEngine.Vector3]::new(0,0,1)
++    $side = [UnityEngine.Vector3]::new(1,0,0)
++    $near = [StupidTemplate.Patches.ContactStroke]::WallObstaclePace(0.12*$scale,$scale)
++    $far = [StupidTemplate.Patches.ContactStroke]::WallObstaclePace(0.65*$scale,$scale)
++    Assert ([Math]::Abs($near-0.35) -lt 0.00001 -and [Math]::Abs($far-1) -lt 0.00001) 'only close geometry reduces requested wall stroke pace'
++    $lastPace = [single]0
++    foreach ($clearance in @(0,0.12,0.25,0.4,0.65,2)) {
++        $pace = [StupidTemplate.Patches.ContactStroke]::WallObstaclePace($clearance*$scale,$scale)
++        Assert ($pace -ge [single]0.35 -and $pace -le [single]1 -and $pace -ge $lastPace) 'obstacle pace is bounded and monotonic at every player scale'
++        $lastPace = $pace
++    }
++    Assert ([StupidTemplate.Patches.ContactStroke]::IsWallManeuverPatch($zero,($forward*(0.3*$scale)),$side,$forward,$scale)) 'around-point side patch makes useful progress'
++    Assert ([StupidTemplate.Patches.ContactStroke]::IsWallManeuverPatch($zero,([UnityEngine.Vector3]::new(0,0.4,0.3)*$scale),$up,$forward,$scale)) 'reachable top patch is eligible for checked ledge pull'
++    Assert (![StupidTemplate.Patches.ContactStroke]::IsWallManeuverPatch($zero,$zero,$side,$forward,$scale)) 'same patch cannot fake a corner handoff'
++    Assert (![StupidTemplate.Patches.ContactStroke]::IsWallManeuverPatch($zero,($forward*(-0.3*$scale)),$side,$forward,$scale)) 'behind-travel wall patch cannot steal the maneuver'
++    Assert (![StupidTemplate.Patches.ContactStroke]::IsWallManeuverPatch($zero,($forward*(0.3*$scale)),($up*-1),$forward,$scale)) 'underside cannot pretend to be top leverage'
++    Assert (![StupidTemplate.Patches.ContactStroke]::IsWallManeuverPatch($zero,($forward*(1.2*$scale)),$side,$forward,$scale)) 'distant wall cannot count as a local pinch patch'
++    $preferred = [single](6*$scale)
++    Assert ([StupidTemplate.Patches.ContactStroke]::BranchTransferScore($preferred,0.4,$preferred) -lt [StupidTemplate.Patches.ContactStroke]::BranchTransferScore(2*$scale,0.8,$preferred)) 'requested feasible pace outranks a crawling transfer'
++    Assert ([StupidTemplate.Patches.ContactStroke]::BranchTransferScore($preferred,0.3,$preferred) -lt [StupidTemplate.Patches.ContactStroke]::BranchTransferScore($preferred,0.9,$preferred)) 'equal-speed planning favors the shorter feasible flight'
++    foreach ($hz in @(72,90,120)) {
++        $dt = [single](1.0/$hz)
++        $reach = [single](0.95*$scale)
++        $palm = $forward*(-0.91*$reach)
++        Assert ([StupidTemplate.Patches.ContactStroke]::NeedsBranchReplant($palm,$zero,$forward,$reach)) 'exhausting trailing support requests replant before reach freezes the arm'
++        Assert (![StupidTemplate.Patches.ContactStroke]::NeedsBranchReplant(($forward*(-0.5*$reach)),$zero,$forward,$reach)) 'mid-reach branch palm keeps its accepted stroke'
++        Assert (![StupidTemplate.Patches.ContactStroke]::NeedsBranchReplant(($forward*(0.95*$reach)),$zero,$forward,$reach)) 'forward palm with useful downstroke room does not unnecessarily stop'
++        for ($i=0; $i -le [Math]::Ceiling(0.6*$hz); $i++) {
++            $elapsed = [single]($i*$dt)
++            Assert ([StupidTemplate.Patches.ContactStroke]::BranchHandoffAvailable($elapsed,$false) -eq ($elapsed -lt [single]0.32)) 'unconfirmed branch acquisition stops at its finite budget'
++            Assert ([StupidTemplate.Patches.ContactStroke]::BranchHandoffAvailable($elapsed,$true)) 'actual destination support wins over acquisition timeout'
++            Assert ([StupidTemplate.Patches.ContactStroke]::WallManeuverExpired($elapsed) -eq ($elapsed -ge [single]0.45)) 'corner acquisition has a refresh-independent timeout'
++        }
++        foreach ($red in @($false,$true)) {
++            foreach ($sliding in @($false,$true)) {
++                foreach ($current in @($false,$true)) {
++                    foreach ($previous in @($false,$true)) {
++                        foreach ($time in @(0.04,0.08)) {
++                            $ready = [StupidTemplate.Patches.ContactStroke]::CanHandoffWallSkim($red,$sliding,$time,$current,$previous)
++                            Assert ($ready -eq ($red -and $sliding -and $time -ge 0.06 -and $current -and $previous)) 'skim cannot alternate on ordinary slippery material or one-frame receiver touch'
++                        }
++                    }
++                }
++            }
++        }
++        $full = [StupidTemplate.Patches.ContactStroke]::WallPushCandidate($zero,$side,($forward+$up*0.5),8,$scale,$dt,0)
++        $slowed = [StupidTemplate.Patches.ContactStroke]::WallPushCandidate($zero,$side,($forward+$up*0.5),8*$near,$scale,$dt,0)
++        Assert ($slowed.magnitude -lt $full.magnitude -and [UnityEngine.Vector3]::Dot($slowed.normalized,$full.normalized) -gt 0.99999) 'slowing a wall stroke never turns it into backward or deep-normal propulsion'
++    }
++}
+ $asm.Dispose()
+ Write-Host "Contact stroke regression OK: $script:checks assertions (72/90/120 Hz, +/-50 degree slopes, up/down target selection, full branch counter-motion, scaling release/pressure, bounded wall handoffs, compiled solver wiring)."
+ Write-Host 'These are trajectory/assembly checks, NOT a Unity physics or headset playtest.'

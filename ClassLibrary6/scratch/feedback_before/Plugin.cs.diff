@@ -1,0 +1,93 @@
+--- ClassLibrary6/scratch/feedback_before/Plugin.cs.before	2026-10-11 22:47:31.928073500 -0400
++++ ClassLibrary6/Plugin.cs	2026-10-11 22:55:15.001338600 -0400
+@@ -3829,7 +3829,7 @@
+ 		}
+ 		Vector3 vector6 = transform.position - transform.up * (0.28f * num);
+ 		Vector3 vector7 = worldPos - vector6;
+-		if (vector7.magnitude < 0.14f * num)
++		if (!contactStroke && vector7.magnitude < 0.14f * num)
+ 		{
+ 			worldPos = vector6 + vector7.normalized * (0.14f * num);
+ 		}
+@@ -3862,35 +3862,26 @@
+ 		// writing the controller. This covers catching, resets and mode handoffs too.
+ 		var nativeHand = isRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+ 		if (ControllerInputPoller.instance != null && ControllerInputPoller.instance.rightControllerSecondaryButton
+-			&& nativeHand.isColliding && nativeHand.lastHitInfo.collider != null
+-			&& (Mathf.Abs(nativeHand.lastHitInfo.normal.y) < 0.35f
+-				|| IsBranchSurface(nativeHand.lastHitInfo.collider, nativeHand.lastHitInfo.point, num)))
++			&& nativeHand.isColliding && nativeHand.lastHitInfo.collider != null)
+ 		{
+ 			Vector3 resolved = nativeHand.GetLastPosition();
+ 			Vector3 normal = nativeHand.lastHitInfo.normal.normalized;
+ 			bool wallContact = Mathf.Abs(normal.y) < 0.35f && !contactTransferPush;
+-			Vector3 delta = finalPos - resolved;
+-			bool withdrawing = Vector3.Dot(delta, normal) > 0.01f * num
+-				&& Vector3.ProjectOnPlane(delta, normal).sqrMagnitude < 0.000001f * num * num;
+-			if (!withdrawing && !ContactStroke.IsSafeContactTarget(resolved, finalPos, normal, contactTravelIntent, wallContact))
+-			{
+-				// Refuse the stroke, not the native physics. A hold cannot command a reverse kick.
+-				if (Vector3.Distance(transform.position, resolved) <= num2) finalPos = resolved;
+-				else
+-				{
+-					// At the reach edge the only safe option is to withdraw, not drag along bark.
+-					Vector3 free = transform.position + normal * num2;
+-					if (!ContactStroke.IsSafeContactTarget(resolved, free, normal, Vector3.zero, wallContact))
+-					{
+-						contactMotionNotice = "Contact outside safe reach: no synthetic stroke";
+-						return;
+-					}
+-					finalPos = free;
+-				}
++			bool withdrawing = ContactStroke.IsWithdrawal(resolved, finalPos, normal, num);
++			float tolerance = wallContact ? ContactStroke.ContactCompression(PalmRadius(num), num) : 0f;
++			if (!withdrawing && !ContactStroke.IsSafeContactTarget(resolved, finalPos, normal, contactTravelIntent, wallContact, tolerance))
++			{
++				// Always replace an unsafe command. Returning here left the previous
++				// controller/XR pose active, which could itself be a reversed planted reset.
++				finalPos = ContactStroke.SafeRelease(resolved, normal, transform.position, num2, RecoveryClearance(num));
+ 				contactMotionNotice = "Unsafe reverse/outward contact stroke refused";
+ 			}
+ 		}
+ 		Quaternion finalRot = Quaternion.Slerp(currentRot, worldRot, Mathf.Clamp01(Time.deltaTime * 20f));
++		var command = new SolverHandCommand { valid = true, palm = finalPos, rotation = finalRot,
++			intent = contactTravelIntent, transfer = contactTransferPush };
++		if (isRight) rightSolverCommand = command;
++		else leftSolverCommand = command;
+ 
+ 		if (isRight)
+ 		{
+@@ -4024,6 +4015,14 @@
+ 
+ 			// Two opposing reachable walls take priority over a single/slippery wall reach.
+ 			Vector3 wallRight = Vector3.ProjectOnPlane(right, Vector3.up).normalized;
++			// Once inside a corridor, use its contact plane instead of rotating the
++			// side probes with gaze. Looking along/down the corridor must not lose both walls.
++			if (doubleWallLeft != null && GTPlayer.Instance.LeftHand.isColliding
++				&& GTPlayer.Instance.LeftHand.lastHitInfo.collider == doubleWallLeft)
++				wallRight = Vector3.ProjectOnPlane(GTPlayer.Instance.LeftHand.lastHitInfo.normal, Vector3.up).normalized;
++			else if (doubleWallRight != null && GTPlayer.Instance.RightHand.isColliding
++				&& GTPlayer.Instance.RightHand.lastHitInfo.collider == doubleWallRight)
++				wallRight = -Vector3.ProjectOnPlane(GTPlayer.Instance.RightHand.lastHitInfo.normal, Vector3.up).normalized;
+ 			RaycastHit lWallHit = default(RaycastHit);
+ 			RaycastHit rWallHit = default(RaycastHit);
+ 			bool hasLeftWall = enableDoubleWalls && Physics.Raycast(position, -wallRight, out lWallHit, 1.45f * scale, num, QueryTriggerInteraction.Ignore)
+@@ -4238,6 +4237,7 @@
+ 			if (isGrounded)
+ 			{
+ 				Vector3 terrainForward = Vector3.ProjectOnPlane(gazeHoriz, groundNorm).normalized;
++				contactTravelIntent = terrainForward;
+ 				float gCycle = groundStrokeTimer % 1f;
+ 				BuildGroundStrokePose(true, gCycle, transform, position, terrainForward, scale, 1f, num, out var rPos, out var rRot);
+ 				BuildGroundStrokePose(false, (gCycle + 0.5f) % 1f, transform, position, terrainForward, scale, 1f, num, out var lPos, out var lRot);
+@@ -4269,8 +4269,8 @@
+ 				if (isGroundRunning)
+ 				{
+ 					ClearBranchCommitment();
+-					SetHandPlacement(true, rPos, rRot, GetHandReach(true, scale) / scale);
+-					SetHandPlacement(false, lPos, lRot, GetHandReach(false, scale) / scale);
++					SetHandPlacement(true, rPos, rRot, GetHandReach(true, scale) / scale, true);
++					SetHandPlacement(false, lPos, lRot, GetHandReach(false, scale) / scale, true);
+ 					currentLocomotionState = "Slope Contact Ground Sprint";
+ 				}
+ 				else

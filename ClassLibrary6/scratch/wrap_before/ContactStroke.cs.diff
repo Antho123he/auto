@@ -1,0 +1,60 @@
+--- ClassLibrary6/scratch/wrap_before/ContactStroke.cs.before	2026-10-11 23:20:10.285060100 -0400
++++ ClassLibrary6/ContactStroke.cs	2026-10-11 23:29:14.212067600 -0400
+@@ -258,14 +258,45 @@
+ 			// Pitch alone must not authorize a branch behind the player's requested heading.
+ 			if (heading.sqrMagnitude > 0.04f && horizontal.sqrMagnitude > 0.04f
+ 				&& Vector3.Dot(horizontal.normalized, heading.normalized) < 0f) return false;
+-			return Vector3.Dot(delta.normalized, gaze.normalized) >= 0.05f;
++			return Vector3.Dot(delta.normalized, gaze.normalized) >= 0.05f && IsGazeAligned(delta, gaze);
+ 		}
+ 
++		public static bool IsGazeAligned(Vector3 motion, Vector3 gaze)
++		{
++			Vector3 horizontal = Vector3.ProjectOnPlane(motion, Vector3.up);
++			Vector3 heading = Vector3.ProjectOnPlane(gaze, Vector3.up);
++			if (horizontal.sqrMagnitude > 0.000001f && heading.sqrMagnitude > 0.04f
++				&& Vector3.Dot(horizontal.normalized, heading.normalized) < 0.85f) return false;
++			return Vector3.Dot(motion, gaze.normalized) >= -0.00001f;
++		}
++
++		// Shorten a contact stroke at the native reach edge instead of repeatedly lifting
++		// off the wall. The shortened step preserves its direction, never a radial drag.
++		public static Vector3 ReachLimitedStroke(Vector3 resolved, Vector3 target, Vector3 head, float reach)
++		{
++			Vector3 step = target - resolved;
++			if ((target - head).sqrMagnitude <= reach * reach) return target;
++			Vector3 start = resolved - head;
++			float a = step.sqrMagnitude;
++			float b = Vector3.Dot(start, step);
++			float c = start.sqrMagnitude - reach * reach;
++			float disc = b * b - a * c;
++			if (a < 0.00000001f || disc < 0f) return resolved;
++			float fraction = Mathf.Clamp01((-b + Mathf.Sqrt(disc)) / a);
++			return resolved + step * fraction;
++		}
++
++		public static bool ShouldWrapBranch(Vector3 normal, Vector3 gaze)
++			=> normal.normalized.y < -0.35f && gaze.normalized.y > 0.15f;
++
++		public static bool IsTopBranchContact(Vector3 actualPoint, Vector3 normal, Vector3 topPoint, float scale)
++			=> normal.normalized.y >= 0.35f && Vector3.Distance(actualPoint, topPoint) <= 0.3f * scale;
++
+ 		public static bool ShouldRetargetBranch(Vector3 origin, Vector3 target, Vector3 gaze)
+ 		{
+ 			if (target == Vector3.zero) return false;
+ 			Vector3 delta = target - origin;
+-			return !MatchesBranchIntent(delta, gaze)
++			return !IsGazeAligned(delta, gaze)
+ 				|| (Mathf.Abs(gaze.normalized.y) > 0.25f && delta.y * Mathf.Sign(gaze.y) < -0.15f);
+ 		}
+ 
+@@ -281,8 +312,7 @@
+ 			}
+ 			if (intent.sqrMagnitude < 0.0001f && bodyStep.sqrMagnitude > 0.0000000001f) return false;
+ 			if (Vector3.Dot(bodyStep, intent.normalized) < -0.00001f) return false;
+-			Vector3 heading = Vector3.ProjectOnPlane(intent, Vector3.up).normalized;
+-			if (Vector3.Dot(Vector3.ProjectOnPlane(bodyStep, Vector3.up), heading) < -0.00001f) return false;
++			if (!wall && !IsGazeAligned(bodyStep, intent)) return false;
+ 			Vector3 horizontalNormal = Vector3.ProjectOnPlane(normal, Vector3.up).normalized;
+ 			// Holding/scaling never commands a horizontal kick away from the support.
+ 			if (!wall && intent.sqrMagnitude < 0.0001f && Vector3.Dot(bodyStep, horizontalNormal) > 0.00001f) return false;

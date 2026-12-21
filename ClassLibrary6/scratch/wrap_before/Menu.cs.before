@@ -1,0 +1,58 @@
+using System;
+using GorillaLocomotion;
+using HarmonyLib;
+using UnityEngine;
+
+namespace StupidTemplate.Patches;
+
+public class Menu
+{
+	private static Harmony? harmony;
+
+	public static void ApplyHarmonyPatches()
+	{
+		if (harmony != null) return;
+		harmony = new Harmony("com.Tracker.fys.contact-strokes");
+		harmony.Patch(AccessTools.Method(typeof(GTPlayer), "LateUpdate"),
+			prefix: new HarmonyMethod(typeof(Menu), nameof(BeforeLocomotion)),
+			postfix: new HarmonyMethod(typeof(Menu), nameof(AfterLocomotion)));
+		// LateUpdate moves the rig before FirstIteration reads a child controller.
+		// Reapply world-space hand inputs at consumption, not only at frame entry.
+		harmony.Patch(AccessTools.Method(typeof(GTPlayer.HandState), "FirstIteration"),
+			prefix: new HarmonyMethod(typeof(Menu), nameof(BeforeHandIteration)));
+	}
+
+	public static void RemoveHarmonyPatches()
+	{
+		harmony?.UnpatchSelf();
+		harmony = null;
+	}
+
+	private static void BeforeHandIteration(GTPlayer.HandState __instance)
+	{
+		HarmonyPatches.ApplySolverHandCommand(__instance.controllerTransform);
+	}
+
+	private static void AfterLocomotion(GTPlayer __instance)
+	{
+		if (__instance == GTPlayer.Instance) HarmonyPatches.ObserveContactResult();
+	}
+
+	private static void BeforeLocomotion(GTPlayer __instance)
+	{
+		if (__instance != GTPlayer.Instance) return;
+		try
+		{
+			HarmonyPatches.BeginHandCommandFrame();
+			HarmonyPatches.AutoBranch();
+		}
+		catch (Exception error)
+		{
+			// Don't silently leave a stale planted hand after an error.
+			HarmonyPatches.isBranchSwinging = false;
+			HarmonyPatches.ResetContactStrokes();
+			HarmonyPatches.handSmoothingInitialized = false;
+			Debug.LogException(error);
+		}
+	}
+}

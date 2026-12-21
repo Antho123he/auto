@@ -1,0 +1,428 @@
+--- ContactLocomotion.cs.before
++++ ContactLocomotion.cs
+@@ -50,6 +50,8 @@
+ 		public Vector3 intent;
+ 		public bool transfer;
+ 		public bool trackingSupport;
++		public bool consumed;
++		public Vector3 consumedPalm;
+ 	}
+ 	private static SolverHandCommand rightSolverCommand, leftSolverCommand;
+ 	private static Vector3 observedContactVelocity;
+@@ -86,6 +88,10 @@
+ 	private static Vector3 settlingBranchPoint;
+ 	private static bool settlingBranchRight;
+ 	private static float branchSupportElapsed;
++	private static Collider? idleBranchCollider;
++	private static Vector3 idleBranchRig, idleBranchPoint;
++	private static bool idleBranchRight, branchIdleReleasing;
++	private static float branchIdleElapsed, branchIdleReleaseUntil;
+ 	private static Vector3 branchStrokeVelocity;
+ 	private static Vector3 observedDepartureVelocity;
+ 	private static bool departureSampleValid;
+@@ -126,10 +132,12 @@
+ 	private static Vector3 wallManeuverTravel, wallManeuverHeadStart;
+ 	private static readonly MethodInfo? NativeScaleAdjustment = typeof(GTPlayer).GetMethod("ApplyNativeScaleAdjustment", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+ 	private static readonly MethodInfo? NativeExtraVelocity = typeof(GTPlayer).GetMethod("ExtraVelMultiplier", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
++	private static readonly MethodInfo? NativeStuckHandsCheck = typeof(GTPlayer).GetMethod("stuckHandsCheckFixedUpdate", BindingFlags.Instance | BindingFlags.NonPublic);
+ 
+ 	public static void BeginHandCommandFrame()
+ 	{
+ 		rightSolverCommand.valid = leftSolverCommand.valid = false;
++		rightSolverCommand.consumed = leftSolverCommand.consumed = false;
+ 		strokeCommanded = false;
+ 		blockedHandCommands = 0;
+ 		BeginDiagnosticCommands();
+@@ -200,7 +208,46 @@
+ 		}
+ 		NoteDiagnosticConsumption(right, diagnosticResolved, palm, diagnosticBlocked, trackingOffset);
+ 		controller.rotation = command.rotation;
+-		controller.position = palm - command.rotation * (hand.handOffset * scale);
++		controller.position = ContactStroke.SolverControllerPosition(palm, command.rotation, hand.handOffset, scale);
++		command.consumed = true;
++		command.consumedPalm = palm;
++		if (right) rightSolverCommand = command;
++		else leftSolverCommand = command;
++	}
++
++	public static void FinalizeSolverHandCommand(Transform controller)
++	{
++		if (GTPlayer.Instance == null || controller == null || !autoContactActive) return;
++		bool right = controller == GTPlayer.Instance.RightHand.controllerTransform;
++		if (!right && controller != GTPlayer.Instance.LeftHand.controllerTransform) return;
++		SolverHandCommand command = right ? rightSolverCommand : leftSolverCommand;
++		if (!command.valid || !command.consumed) return;
++		var hand = right ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
++		float scale = GTPlayer.Instance.scale > 0.01f ? GTPlayer.Instance.scale : 1f;
++		// Replay the SAME safety-checked world palm, not another stroke or drift
++		// addition. Finalization must not see the child controller's body translation.
++		controller.rotation = command.rotation;
++		controller.position = ContactStroke.SolverControllerPosition(command.consumedPalm, command.rotation, hand.handOffset, scale);
++	}
++
++	public static void RecheckControlledHandStuckState()
++	{
++		if (!autoContactActive || GTPlayer.Instance == null || NativeStuckHandsCheck == null
++			|| !(rightSolverCommand.valid && rightSolverCommand.consumed
++				|| leftSolverCommand.valid && leftSolverCommand.consumed)) return;
++		if (!stuckFieldsCached)
++		{
++			stuckFieldsCached = true;
++			fiStuckLeft = typeof(GTPlayer).GetField("stuckLeft", BindingFlags.Instance | BindingFlags.NonPublic);
++			fiStuckRight = typeof(GTPlayer).GetField("stuckRight", BindingFlags.Instance | BindingFlags.NonPublic);
++		}
++		object? previousLeft = fiStuckLeft?.GetValue(GTPlayer.Instance);
++		object? previousRight = fiStuckRight?.GetValue(GTPlayer.Instance);
++		// Preserve the native invalid-tracking, distance and obstructed-ray policy.
++		// Only its input timing changes, and an uncontrolled hand keeps its old flag.
++		NativeStuckHandsCheck.Invoke(GTPlayer.Instance, null);
++		if (!leftSolverCommand.consumed && previousLeft != null) fiStuckLeft?.SetValue(GTPlayer.Instance, previousLeft);
++		if (!rightSolverCommand.consumed && previousRight != null) fiStuckRight?.SetValue(GTPlayer.Instance, previousRight);
+ 	}
+ 
+ 	public static void ObserveContactResult()
+@@ -239,6 +286,57 @@
+ 		return Mathf.Max(1f, gain);
+ 	}
+ 
++	private static bool IsIdleBranchCoolingDown(Collider collider, Vector3 point, float scale)
++		=> collider == idleBranchCollider && Time.time < branchIdleReleaseUntil
++			&& Vector3.Distance(point, idleBranchPoint) < 0.25f * scale;
++
++	public static bool ContinueBranchIdleRecovery(Vector3 gaze, float scale)
++	{
++		if (!branchIdleReleasing) return false;
++		var hand = idleBranchRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
++		if ((!hand.isColliding && !hand.wasColliding) || Time.time >= branchIdleReleaseUntil)
++		{
++			branchIdleReleasing = false;
++			return false;
++		}
++		contactTravelIntent = Vector3.zero;
++		ReleaseWallHand(idleBranchRight, gaze, scale);
++		ReleaseWallHand(!idleBranchRight, gaze, scale);
++		currentLocomotionState = contactMotionNotice = "No branch progress: releasing stalled palm / reacquiring";
++		return true;
++	}
++
++	private static bool RecoverIdleBranchSupport(Vector3 contact, bool right, Vector3 gaze, float scale)
++	{
++		var hand = right ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
++		Vector3 rig = GTPlayer.Instance.transform.position;
++		if (idleBranchCollider != hand.lastHitInfo.collider || idleBranchRight != right
++			|| Vector3.Distance(idleBranchPoint, contact) > 0.18f * scale
++			|| ContactStroke.HasBranchIdleProgress(idleBranchRig, rig, gaze, scale))
++		{
++			idleBranchCollider = hand.lastHitInfo.collider;
++			idleBranchRight = right;
++			idleBranchPoint = contact;
++			idleBranchRig = rig;
++			branchIdleElapsed = 0f;
++		}
++		branchIdleElapsed += Mathf.Min(Time.deltaTime, 0.04f);
++		if (!ContactStroke.BranchIdleExpired(branchIdleElapsed)) return false;
++		// Infeasible geometry is not permission for a blind hit, but neither may
++		// it pin the same palm forever. Withdraw normally, then reacquire elsewhere.
++		branchIdleReleasing = true;
++		branchIdleReleaseUntil = Time.time + 0.25f;
++		branchIdleElapsed = branchSupportElapsed = 0f;
++		branchNeedsReplant = branchReplantTargetValid = false;
++		lockedBranchTarget = targetedNextBranch = Vector3.zero;
++		plannedBranchCatch = default;
++		branchCatchCollider = settlingBranchCollider = null;
++		ClearGroundTransition();
++		wallStrokeCollider = null;
++		NoteMovementGeometry("no branch progress within idle support budget");
++		return ContinueBranchIdleRecovery(gaze, scale);
++	}
++
+ 	private static bool SettleBranchSupport(Vector3 contact, bool right, Vector3 gaze, float scale)
+ 	{
+ 		var hand = right ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+@@ -269,6 +367,7 @@
+ 		// until the native hand solver confirms actual contact on a later frame.
+ 		if (!Physics.Raycast(head.position, Vector3.down, out var hit, Mathf.Max(GetHandReach(true, scale), GetHandReach(false, scale)),
+ 			ContactMask, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.35f || !IsBranchSurface(hit.collider, hit.point, scale)) return false;
++		if (IsIdleBranchCoolingDown(hit.collider, hit.point, scale)) return false;
+ 		if (hit.collider == failedWoodCollider && Time.time < failedWoodUntil
+ 			&& Vector3.Distance(hit.point, failedWoodPoint) < 0.2f * scale) return false;
+ 		if (hit.collider == releasedWoodCollider && Time.time < releasedWoodUntil
+@@ -493,6 +592,7 @@
+ 				: (Quaternion.AngleAxis((i % 8) * 45f, Vector3.up) * horizontal + Vector3.up * ((i / 8 - 1) * 0.65f)).normalized;
+ 			if (!Physics.Raycast(head.position, direction, out var hit, Mathf.Max(GetHandReach(true, scale), GetHandReach(false, scale)),
+ 				ContactMask, QueryTriggerInteraction.Ignore) || !IsBranchSurface(hit.collider, hit.point, scale)) continue;
++			if (IsIdleBranchCoolingDown(hit.collider, hit.point, scale)) continue;
+ 			if (hit.collider == failedWoodCollider && Time.time < failedWoodUntil
+ 				&& Vector3.Distance(hit.point, failedWoodPoint) < 0.2f * scale) continue;
+ 			if (hit.collider == releasedWoodCollider && Time.time < releasedWoodUntil
+@@ -922,6 +1022,7 @@
+ 			bool isRight = i == 0 ? firstRight : !firstRight;
+ 			var hand = isRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+ 			if (!hand.isColliding || hand.lastHitInfo.collider == null || !IsBranchTravelSurface(hand.lastHitInfo.collider, hand.lastHitInfo.point, scale)) continue;
++			if (IsIdleBranchCoolingDown(hand.lastHitInfo.collider, hand.lastHitInfo.point, scale)) continue;
+ 			bool rescueContact = automaticWoodCollider != null && hand.lastHitInfo.collider == automaticWoodCollider
+ 				&& Vector3.Distance(hand.lastHitInfo.point, automaticWoodPoint) < 0.2f * scale;
+ 			if (HasReleasedBranchCatch && !HasCommittedBranchContact(hand.lastHitInfo.collider, hand.lastHitInfo.point, scale))
+@@ -1136,12 +1237,18 @@
+ 		}
+ 		Vector3 intentOrigin = head;
+ 		bool changed = ContactStroke.ShouldRetargetBranch(intentOrigin, lockedBranchTarget, gaze);
++		if (branchNeedsReplant && Vector3.Dot(lastBranchPlanGaze.normalized, gaze.normalized) < 0.995f)
++		{
++			branchNeedsReplant = branchReplantTargetValid = false;
++			nextBranchPlanRetry = 0f;
++		}
+ 		if (isBranchSwinging && !branchReleasing)
+ 		{
+ 			// Steering updates the real push while contact exists, not only after a
+ 			// 90-degree reversal. No body steering is fabricated once airborne.
+-			changed |= Vector3.Dot(branchPushGaze.normalized, gaze.normalized) < 0.995f;
+-			if (changed && Time.time < branchSteerScanTime && ContactStroke.IsGazeAligned(branchLaunchDirection, gaze)) return;
++			changed |= !ContactStroke.IsCurrentBranchGaze(branchPushGaze, gaze);
++			// Never keep commanding an old-direction stroke during the scan cooldown.
++			// If a checked replan cannot run now, cancel into real support below.
+ 			if (changed && branchSwingCollider != null && Time.time >= branchSteerScanTime)
+ 			{
+ 				branchSteerScanTime = Time.time + 0.06f;
+@@ -1164,7 +1271,7 @@
+ 		if (isBranchSwinging && branchReleasing) return;
+ 		// During flight keep the feasible catch instead of steering a marker while
+ 		// native momentum continues toward the old limb. Replan after real contact.
+-		if (!isBranchSwinging && plannedBranchCatch.collider != null) return;
++		if (!isBranchSwinging && HasReleasedBranchCatch) return;
+ 		plannedBranchCatch = default;
+ 		lockedBranchTarget = Vector3.zero;
+ 		branchCatchCollider = null;
+@@ -1332,6 +1439,7 @@
+ 	private static void BeginBranchStroke(Vector3 contact, Vector3 normal, bool handRight, Vector3 forward, float scale)
+ 	{
+ 		Vector3 head = GorillaTagger.Instance.headCollider.transform.position;
++		if (RecoverIdleBranchSupport(contact, handRight, forward, scale)) return;
+ 		if (branchNeedsReplant)
+ 		{
+ 			var oldSupport = branchReplantSupportRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand;
+@@ -1340,16 +1448,8 @@
+ 			branchReplantTargetValid = false;
+ 		}
+ 		if (!SettleBranchSupport(contact, handRight, forward, scale)) return;
+-		if (landedBranchCollider == branchSwingCollider && Time.time - landedBranchTime < 0.10f
+-			&& Vector3.Distance(landedBranchPoint, contact) < 0.3f * scale)
+-		{
+-			contactTravelIntent = Vector3.zero;
+-			SetHandPlacement(handRight, (handRight ? GTPlayer.Instance.RightHand : GTPlayer.Instance.LeftHand).GetLastPosition(),
+-				SurfaceRotation(forward, normal), GetHandReach(handRight, scale) / scale, true);
+-			ReleaseWallHand(!handRight, forward, scale);
+-			contactMotionNotice = "Branch catch settled: keeping support before the next hit";
+-			return;
+-		}
++		// The native confirmed-contact settling gate above is sufficient after a
++		// landing too; do not add another animation/catch cooldown here.
+ 		if (Time.time < nextBranchPlanRetry && Vector3.Dot(lastBranchPlanGaze, forward) > 0.995f)
+ 		{
+ 			contactTravelIntent = Vector3.zero;
+@@ -1560,6 +1660,7 @@
+ 		lockedTargetTime = Time.time;
+ 		targetedNextBranch = proposed;
+ 		branchLaunchDirection = launch;
++		branchIdleElapsed = 0f;
+ 		branchPushGaze = forward;
+ 		branchSwingContact = contact;
+ 		branchSwingPush = normal.normalized;
+@@ -1596,6 +1697,17 @@
+ 		Vector3 head = GorillaTagger.Instance.headCollider.transform.position;
+ 		Vector3 observed = observedContactVelocity;
+ 		Vector3 departure = departureSampleValid ? observedDepartureVelocity : Vector3.zero;
++		Vector3 currentGaze = GorillaTagger.Instance.headCollider.transform.forward;
++		if (!branchReleasing && !ContactStroke.IsCurrentBranchGaze(branchPushGaze, currentGaze))
++		{
++			isBranchSwinging = false;
++			branchStrokeVelocity = contactTravelIntent = Vector3.zero;
++			contactTransferPush = false;
++			SetHandPlacement(active, hand.GetLastPosition(), SurfaceRotation(currentGaze, hand.lastHitInfo.normal), GetHandReach(active, scale) / scale, true);
++			ReleaseWallHand(!active, currentGaze, scale);
++			contactMotionNotice = "Gaze changed: stopped old hit / checking new route";
++			return;
++		}
+ 		if (!branchReleasing) contactTravelIntent = branchLaunchDirection;
+ 		contactTransferPush = !branchReleasing;
+ 		bool confirmed = hand.isColliding && hand.lastHitInfo.collider == branchSwingCollider;
+@@ -2544,6 +2656,9 @@
+ 
+ 	private static void ClearBranchCommitment()
+ 	{
++		idleBranchCollider = null;
++		branchIdleReleasing = false;
++		branchIdleElapsed = branchIdleReleaseUntil = 0f;
+ 		lockedBranchTarget = Vector3.zero;
+ 		plannedBranchCatch = default;
+ 		branchCatchDeadline = 0f;
+@@ -2768,6 +2883,9 @@
+ 	{
+ 		ResetMovementOverlaySignals();
+ 		branchSwingCollider = null;
++		idleBranchCollider = null;
++		branchIdleReleasing = false;
++		branchIdleElapsed = branchIdleReleaseUntil = 0f;
+ 		branchWrapCollider = automaticWoodCollider = failedWoodCollider = releasedWoodCollider = landedBranchCollider = null;
+ 		nextBranchSupportScan = 0f;
+ 		reachableHandoffCollider = failedHandoffCollider = null;
+--- ContactStroke.cs.before
++++ ContactStroke.cs
+@@ -205,6 +205,19 @@
+ 		public static bool IsSupportSettled(bool contact, bool previousContact, float elapsed)
+ 			=> contact && previousContact && elapsed >= 0.035f;
+ 
++		public static bool IsCurrentBranchGaze(Vector3 plannedGaze, Vector3 currentGaze)
++			=> plannedGaze.sqrMagnitude > 0.5f && currentGaze.sqrMagnitude > 0.5f
++				&& Vector3.Dot(plannedGaze.normalized, currentGaze.normalized) >= 0.999f;
++
++		public static bool BranchIdleExpired(float elapsed) => elapsed >= 0.65f;
++
++		public static bool HasBranchIdleProgress(Vector3 startRig, Vector3 currentRig, Vector3 gaze, float scale)
++			=> scale > 0.01f && gaze.sqrMagnitude > 0.5f
++				&& Vector3.Dot(currentRig - startRig, gaze.normalized) >= 0.04f * scale;
++
++		public static Vector3 SolverControllerPosition(Vector3 worldPalm, Quaternion rotation, Vector3 handOffset, float scale)
++			=> worldPalm - rotation * (handOffset * scale);
++
+ 		// An idle planted controller must still follow the rig's real inter-frame
+ 		// motion, just like native child-controller input. Pinning it in world space
+ 		// removes the counter-motion that arrests an incoming fall. This is input
+@@ -271,7 +284,7 @@
+ 			float launchGain, float elapsed, float scale, float dt)
+ 		{
+ 			Vector3 wanted = desiredLaunch / Mathf.Max(1f, launchGain);
+-			wanted *= Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 0.09f));
++			wanted *= Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 0.035f));
+ 			return Vector3.MoveTowards(previousStroke, wanted, 45f * Mathf.Max(0f, scale) * Mathf.Clamp(dt, 0f, 0.04f));
+ 		}
+ 
+--- Plugin.cs.before
++++ Plugin.cs
+@@ -3950,6 +3950,7 @@
+ 				lastPlayerPos = position;
+ 			}
+ 			EnsureBranchesLoaded();
++			if (enableBranches && ContinueBranchIdleRecovery(forward, scale)) return;
+ 			if (ContinueWallManeuver(forward, scale)) return;
+ 			RefreshBranchIntent(position, forward, scale);
+ 			if (!enableBranches) ClearBranchCommitment();
+@@ -3982,6 +3983,14 @@
+ 			{
+ 				DisableWallPlatforms();
+ 				isGroundRunning = false;
++				// A real branch palm wins over an old wall/ground reach. Running the
++				// transition first repeatedly stole the report's newly acquired log.
++				if (flag2)
++				{
++					ClearGroundTransition();
++					wallStrokeCollider = null;
++					doubleWallLeft = doubleWallRight = null;
++				}
+ 				if (HarmonyPatches.IsGroundTransitionActive)
+ 				{
+ 					if (HarmonyPatches.ContinueGroundTransition(transform, forward, scale)) return;
+--- check_contact_strokes.ps1.before
++++ check_contact_strokes.ps1
+@@ -745,6 +745,17 @@
+     Assert ($nativeLateOperands -match '::averagedVelocity' -and $nativeLateOperands -match '::get_jumpMultiplier' -and $nativeLateOperands -match '::get_siJumpMultiplier') 'installed solver still contains the averaged native jump-gain path motivating compensation'
+     $shrink = $nativePlayer.Methods | Where-Object Name -eq 'MaxSphereSizeForNoOverlap'
+     Assert (@($shrink.Body.Instructions | Where-Object { $_.OpCode.Name -eq 'ldc.r4' -and [Math]::Abs([double]$_.Operand-0.995) -lt 0.000001 }).Count -gt 0) 'installed collision sphere shrink motivating cast tolerance is present'
++    foreach ($name in @('stuckHandsCheckFixedUpdate','stuckHandsCheckLateUpdate')) {
++        Assert (@($nativePlayer.Methods | Where-Object Name -eq $name).Count -eq 1) "installed native stuck policy method $name exists"
++    }
++    $stuck = Calls $nativePlayer 'stuckHandsCheckFixedUpdate'
++    Assert ($stuck -match 'GetCurrentHandPosition' -and $stuck -match 'get_LeftValid' -and $stuck -match 'get_RightValid' -and $stuck -match 'Raycast') 'recheck retains installed native tracking and obstruction checks'
++    $fixedOperands = (($nativePlayer.Methods | Where-Object Name -eq 'stuckHandsCheckFixedUpdate').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++    Assert ($fixedOperands -match '::unStickDistance') 'recheck retains the actual native separation threshold'
++    $finalize = $nativeHand.Methods | Where-Object Name -eq 'FinalizeHandPosition'
++    Assert ($finalize.Parameters.Count -eq 0) 'installed finalization hook signature matches'
++    $lateStuck = $nativePlayer.Methods | Where-Object Name -eq 'stuckHandsCheckLateUpdate'
++    Assert ($lateStuck.Parameters.Count -eq 2 -and $lateStuck.Parameters[0].ParameterType.FullName -eq 'UnityEngine.Vector3&') 'installed late stuck hook signature matches'
+     $game.Dispose()
+ }
+ # Gameplay report 2026-10-12, seq 16100: one-frame catch erased its plan;
+@@ -898,6 +909,83 @@
+         Assert ($slowed.magnitude -lt $full.magnitude -and [UnityEngine.Vector3]::Dot($slowed.normalized,$full.normalized) -gt 0.99999) 'slowing a wall stroke never turns it into backward or deep-normal propulsion'
+     }
+ }
++# Report 20261013T004003419Z, seq 26950..27137: same log alternated
++# settling and wall acquisition with 0.28..0.83m spare reach. Native FixedUpdate
++# tests XR poses before the mod's input; Finalize reads a translated child pose.
++Assert ((Calls $menu 'BeforeHandFinalize') -match 'FinalizeSolverHandCommand') 'native second cast replays the safety-checked consumed palm'
++Assert ((Calls $menu 'BeforeStuckHandsCheck') -match 'RecheckControlledHandStuckState') 'stale fixed-update flags are reevaluated before native contact clearing'
++$hookOperands = (($menu.Methods | Where-Object Name -eq 'ApplyHarmonyPatches').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++Assert ($hookOperands -match 'FinalizeHandPosition' -and $hookOperands -match 'stuckHandsCheckLateUpdate') 'both additional native hooks are registered in the delivered assembly'
++$finalOperands = (($type.Methods | Where-Object Name -eq 'FinalizeSolverHandCommand').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++Assert ($finalOperands -match '::consumedPalm' -and $finalOperands -match '::consumed' -and $finalOperands -match '::autoContactActive') 'final cast uses the exact consumed command and is disabled outside activation'
++Assert ((Calls $type 'FinalizeSolverHandCommand') -match 'SolverControllerPosition' -and (Calls $type 'FinalizeSolverHandCommand') -notmatch 'SupportContactTarget|BranchPushCandidate|ApplySolverHandCommand') 'second cast neither repeats rig drift nor requests a second launch step'
++Assert ((Calls $type 'RecheckControlledHandStuckState') -match 'MethodBase::Invoke' -and (Calls $type 'RecheckControlledHandStuckState') -match 'FieldInfo::SetValue') 'native stuck policy runs and uncontrolled-hand flags are restored'
++Assert ((Calls $type 'BeginBranchStroke') -match 'RecoverIdleBranchSupport' -and (Calls $type 'RecoverIdleBranchSupport') -match 'BranchIdleExpired') 'report stall uses a bounded production idle watchdog'
++Assert ((Calls $type 'RecoverIdleBranchSupport') -match 'HasBranchIdleProgress') 'idle watchdog measures gaze-directed rig travel, not headset bob or backward drift'
++$clearOperands = (($type.Methods | Where-Object Name -eq 'ClearBranchCommitment').Body.Instructions | Where-Object Operand | ForEach-Object { $_.Operand.ToString() }) -join "`n"
++Assert ($clearOperands -match '::branchIdleReleasing' -and $clearOperands -match '::branchIdleReleaseUntil') 'disabling branches clears pending idle withdrawal and cooldown'
++Assert ((Calls $type 'ContinueBranchIdleRecovery') -match 'ReleaseWallHand') 'watchdog clears idle ownership through normal hand withdrawal, never body motion'
++Assert ((Calls $type 'CheckPhysicalBranchContact') -match 'IsIdleBranchCoolingDown' -and (Calls $type 'TryAutomaticWoodContact') -match 'IsIdleBranchCoolingDown' -and (Calls $type 'TryAcquireStandingBranch') -match 'IsIdleBranchCoolingDown') 'all branch acquisition paths respect the local failed-patch cooldown'
++Assert ((Calls $type 'AutoBranch') -match 'ContinueBranchIdleRecovery' -and (Calls $type 'AutoBranch') -match 'ClearGroundTransition') 'active dispatch releases stalled hands and gives actual wood precedence over old wall reach'
++Assert ((Calls $type 'RefreshBranchIntent') -match 'IsCurrentBranchGaze' -and (Calls $type 'ExecuteBranchStroke') -match 'IsCurrentBranchGaze') 'steer planning and execution both gate stale gaze on every contacted frame'
++Assert ((Calls $type 'RefreshBranchIntent') -match 'get_HasReleasedBranchCatch') 'only actually released flight retains an old commitment after gaze changes'
++Assert ($beginOperands -notmatch '::landedBranchTime') 'native settling is not followed by an extra post-landing animation delay'
++foreach ($scale in @(0.5,1,2)) {
++    Assert (![StupidTemplate.Patches.ContactStroke]::HasBranchIdleProgress($zero,([UnityEngine.Vector3]::new(0,-0.2,0)*$scale),$forward,$scale)) 'falling alone cannot reset level-gaze idle budget'
++    Assert (![StupidTemplate.Patches.ContactStroke]::HasBranchIdleProgress($zero,($forward*(-0.2*$scale)),$forward,$scale)) 'backward body drift cannot reset idle budget'
++    Assert ([StupidTemplate.Patches.ContactStroke]::HasBranchIdleProgress($zero,($forward*(0.05*$scale)),$forward,$scale)) 'real gaze-directed body travel resets idle budget'
++    foreach ($hz in @(72,90,120)) {
++        [single]$dt = 1.0/$hz
++        $elapsed = [single]0
++        $settledAt = 0
++        for ($frame=1; $frame -le 12; $frame++) {
++            $elapsed += $dt
++            if (!$settledAt -and [StupidTemplate.Patches.ContactStroke]::IsSupportSettled($true,$true,$elapsed)) { $settledAt=$frame }
++        }
++        Assert ($settledAt*$dt -ge 0.035 -and $settledAt*$dt -lt 0.035+$dt+0.00001) 'stable real support settles in 35ms plus one frame, not repeatedly resetting'
++        $desired = [UnityEngine.Vector3]::new(-0.075,0.594,-0.801).normalized * (6.8*$scale)
++        $stroke = $zero
++        $fullAt = 0
++        for ($frame=1; $frame -le 16; $frame++) {
++            $previous = $stroke
++            $stroke = [StupidTemplate.Patches.ContactStroke]::BranchStrokeVelocity($desired,$previous,1.25,($frame*$dt),$scale,$dt)
++            Assert (($stroke-$previous).magnitude -le 45*$scale*$dt+0.00002) 'prompt hit keeps the existing acceleration bound'
++            Assert ([UnityEngine.Vector3]::Dot($stroke.normalized,$desired.normalized) -gt 0.99999) 'report-gaze prompt stroke never rotates toward the old launch'
++            if (!$fullAt -and ($stroke-$desired/1.25).magnitude -lt 0.0001) { $fullAt=$frame }
++        }
++        Assert ($fullAt*$dt -le 0.14) 'representative gain-compensated stroke reaches full command within 140ms at every refresh/scale'
++        $expiredAt=0
++        for ($frame=0; $frame -le [Math]::Ceiling(0.7*$hz); $frame++) {
++            $elapsed=[single]($frame*$dt)
++            $expired=[StupidTemplate.Patches.ContactStroke]::BranchIdleExpired($elapsed)
++            Assert ($expired -eq ($elapsed -ge [single]0.65)) 'same-patch idle budget expires independently of refresh rate'
++            if (!$expiredAt -and $expired) { $expiredAt=$frame }
++        }
++        Assert ($expiredAt*$dt -ge 0.65 -and $expiredAt*$dt -lt 0.65+$dt+0.00001) 'reported multisecond pinning is bounded by normal release policy'
++        $palm=[UnityEngine.Vector3]::new(-58.607,3.468,-62.509)*$scale
++        $n=[UnityEngine.Vector3]::new(0.975,0,0.220).normalized
++        $drift=[UnityEngine.Vector3]::new(-0.023,0.003,0.002)*$scale
++        $consumed=[StupidTemplate.Patches.ContactStroke]::SupportContactTarget($palm,$n,$drift,0.03*$scale,$scale,$dt)
++        # Restore a child controller after native body correction, then reconstruct
++        # exactly the palm the game reads. No Unity transform is faked in this fixture.
++        $offset=[UnityEngine.Vector3]::new(0.02,-0.01,0.04)
++        $rotation=[UnityEngine.Quaternion]::new(0,0.7071068,0,0.7071068)
++        $controller=[StupidTemplate.Patches.ContactStroke]::SolverControllerPosition($consumed,$rotation,$offset,$scale)
++        $bodyCorrection=[UnityEngine.Vector3]::new(0.064,0.001,0.036)*$scale
++        $translated=$controller+$bodyCorrection
++        $restored=[StupidTemplate.Patches.ContactStroke]::SolverControllerPosition($consumed,$rotation,$offset,$scale)
++        Assert (($restored+$rotation*($offset*$scale)-$consumed).magnitude -lt 0.00002) 'rotated scaled hand offset reconstructs exact consumed palm at finalization'
++        Assert (($translated-$restored-$bodyCorrection).magnitude -lt 0.00002) 'report body correction cannot contaminate the final world-palm command'
++        $outward=[UnityEngine.Vector3]::Dot(($restored+$rotation*($offset*$scale)-$palm),$n)
++        Assert ($outward -le 0.00002) 'report holding command stays into support after finalization, not outward due to body translation'
++    }
++}
++$oldGaze=[UnityEngine.Vector3]::new(-0.541,0.099,-0.835).normalized
++$newGaze=[UnityEngine.Vector3]::new(-0.075,0.594,-0.801).normalized
++Assert (![StupidTemplate.Patches.ContactStroke]::IsCurrentBranchGaze($oldGaze,$newGaze)) 'reported gaze turn rejects old contacted push immediately'
++Assert ([StupidTemplate.Patches.ContactStroke]::IsCurrentBranchGaze($newGaze,$newGaze)) 'unchanged gaze does not cancel a useful hit'
++Assert (![StupidTemplate.Patches.ContactStroke]::IsCurrentBranchGaze($zero,$newGaze)) 'missing cached heading cannot authorize a hit'
++Assert (![StupidTemplate.Patches.ContactStroke]::IsUsefulBranchContact([UnityEngine.Vector3]::new(0.975,0,0.220),$newGaze)) 'report log face opposes gaze: refuse sideways projection rather than fabricate a launch'
+ $asm.Dispose()
+ Write-Host "Contact stroke regression OK: $script:checks assertions (72/90/120 Hz, +/-50 degree slopes, up/down target selection, full branch counter-motion, scaling release/pressure, bounded wall handoffs, compiled solver wiring)."
+ Write-Host 'These are trajectory/assembly checks, NOT a Unity physics or headset playtest.'
